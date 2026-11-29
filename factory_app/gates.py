@@ -228,3 +228,38 @@ def require_verification_passed(
         )
 
     return report_path
+
+
+def require_security_passed(
+    change_id: str,
+    *,
+    runs_dir: Path = RUNS_DIR,
+    report_filename: str = "07-security-report.md",
+) -> Path:
+    """Block downstream release unless the deterministic Security Gate passed with evidence."""
+    normalized_id = change_id.strip().upper()
+    state = load_state(normalized_id, runs_dir=runs_dir)
+    if state.get("security") != "PASS":
+        raise GateBlockedError(
+            f"Security gate has not passed for {normalized_id} "
+            f"(status={state.get('status')!r}, security={state.get('security')!r})."
+        )
+
+    report_path = get_run_dir(normalized_id, runs_dir=runs_dir) / report_filename
+    if not report_path.is_file():
+        raise GateBlockedError(
+            f"Missing security gate artifact {report_filename!r} for {normalized_id}."
+        )
+
+    content = report_path.read_text(encoding="utf-8")
+    if (
+        "OVERALL: BLOCKED" in content
+        or "OVERALL: INCOMPLETE" in content
+        or "OVERALL: PASS" not in content
+    ):
+        raise GateBlockedError(
+            f"Security artifact {report_filename!r} for {normalized_id} "
+            f"does not confirm deterministic OVERALL: PASS."
+        )
+
+    return report_path

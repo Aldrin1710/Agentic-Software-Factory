@@ -17,6 +17,9 @@ from .tools import (
     list_repo_files,
     read_repo_file,
     run_baseline_verification,
+    run_gitleaks_scan,
+    run_pip_audit_scan,
+    run_semgrep_scan,
     write_product_file,
     write_run_evidence,
 )
@@ -29,6 +32,7 @@ if os.getenv("GEMINI_API_KEY") and not os.getenv("GOOGLE_API_KEY"):
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 READ_TOOLS = [list_repo_files, read_repo_file]
 CODER_WRITE_TOOLS = [write_product_file, edit_product_file]
+SECURITY_SCAN_TOOLS = [run_semgrep_scan, run_pip_audit_scan, run_gitleaks_scan]
 
 intake_agent = LlmAgent(
     name="IntakeAgent",
@@ -83,7 +87,7 @@ security_agent = LlmAgent(
     model=GEMINI_MODEL,
     description="Independent read-only security reviewer.",
     instruction=SECURITY_INSTRUCTION,
-    tools=READ_TOOLS,
+    tools=[*READ_TOOLS, *SECURITY_SCAN_TOOLS],
     output_key="security_report",
 )
 

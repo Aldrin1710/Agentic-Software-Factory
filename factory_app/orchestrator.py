@@ -320,18 +320,22 @@ async def run_factory(
     agent_runner: AgentRunnerFn = run_adk_agent,
     verifier: Callable[[], dict[str, Any]] | None = None,
     diff_provider: Callable[[], dict[str, Any]] | None = None,
+    security_scanner: Callable[[], dict[str, Any]] | None = None,
     run_test_analyst: bool = True,
+    run_security: bool = True,
     interactive: bool = False,
     prompt_fn: GatePromptFn = default_console_gate_prompt,
     max_steps: int = 10,
 ) -> dict[str, Any]:
     """Master pause/resume orchestrator driven by runs/<CR-ID>/factory-state.json."""
     from .review import run_independent_review
-    from .tools import get_git_diff, run_baseline_verification
+    from .security import run_security_review
+    from .tools import get_git_diff, run_baseline_verification, run_security_scans
     from .verification import run_verification
 
     active_verifier = verifier or run_baseline_verification
     active_diff_provider = diff_provider or get_git_diff
+    active_security_scanner = security_scanner or run_security_scans
 
     normalized = change_id.strip().upper()
     run_dir = get_run_dir(normalized, runs_dir=runs_dir)
@@ -432,8 +436,20 @@ async def run_factory(
                 runs_dir=runs_dir,
                 agent_runner=agent_runner,
                 diff_provider=active_diff_provider,
+                transition_to_human_review=not run_security,
             )
             executed_steps.append("independent_review")
+            if run_security:
+                await run_security_review(
+                    normalized,
+                    runs_dir=runs_dir,
+                    agent_runner=agent_runner,
+                    diff_provider=active_diff_provider,
+                    scanner_runner=active_security_scanner,
+                    run_security_agent=run_test_analyst,
+                    transition_to_human_review=True,
+                )
+                executed_steps.append("security_review")
             continue
 
         return {
