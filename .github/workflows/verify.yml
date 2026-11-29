@@ -12,8 +12,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --dev
-      - run: uv run pytest -q
-      - run: uv run ruff check campusflow tests factory_app scripts
-      # Students add Semgrep, dependency audit and secret scanning.
+      - name: Run unit and factory tests
+        run: uv run pytest -q
+      - name: Run Ruff linter
+        run: uv run ruff check campusflow tests factory_app scripts
+      - name: Dependency audit (SCA with pip-audit)
+        run: uv run --with pip-audit --with pip pip-audit --progress-spinner off
+      - name: Static security analysis (SAST with Semgrep OSS)
+        run: uvx semgrep scan --config p/python --severity ERROR --error --metrics=off campusflow factory_app scripts
+      - name: Secret scanning (Gitleaks OSS)
+        run: |
+          GITLEAKS_VERSION=8.30.1
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --redact --no-banner --exit-code 1

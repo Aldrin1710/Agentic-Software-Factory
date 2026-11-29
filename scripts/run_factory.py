@@ -21,6 +21,7 @@ def main(
     agent_runner=None,
     verifier=None,
     diff_provider=None,
+    security_scanner=None,
     prompt_fn=None,
 ) -> int:
     args = sys.argv[1:] if argv is None else argv
@@ -47,6 +48,8 @@ def main(
         kwargs["verifier"] = verifier
     if diff_provider is not None:
         kwargs["diff_provider"] = diff_provider
+    if security_scanner is not None:
+        kwargs["security_scanner"] = security_scanner
     if prompt_fn is not None:
         kwargs["prompt_fn"] = prompt_fn
 

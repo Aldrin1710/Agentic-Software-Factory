@@ -27,6 +27,39 @@ def _failing_verifier() -> dict:
     }
 
 
+def _passing_security_scanner() -> dict:
+    empty_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "INFO": 0}
+    scanners = {}
+    for tool, category in (
+        ("semgrep", "SAST"),
+        ("pip-audit", "SCA"),
+        ("gitleaks", "SECRET_SCAN"),
+    ):
+        scanners[tool] = {
+            "tool": tool,
+            "category": category,
+            "ok": True,
+            "available": True,
+            "status": "PASS",
+            "blocks_flow": False,
+            "command": tool,
+            "returncode": 0,
+            "severity_counts": dict(empty_counts),
+            "findings": [],
+            "error": None,
+            "stderr": "",
+        }
+    return {
+        "ok": True,
+        "status": "PASS",
+        "blocks_flow": False,
+        "blocking_reasons": [],
+        "missing_scanners": [],
+        "severity_counts": dict(empty_counts),
+        "scanners": scanners,
+    }
+
+
 def test_factory_pauses_on_ambiguous_cr_without_calling_planner_or_coder(tmp_path: Path):
     called: list[str] = []
 
@@ -64,6 +97,8 @@ def test_factory_pause_and_resume_through_independent_review(tmp_path: Path):
             return "Coverage looks solid."
         if agent.name == "ReviewerAgent":
             return "# Review\nNO FINDINGS"
+        if agent.name == "SecurityAgent":
+            return "# Security Review\nNO FINDINGS"
         raise AssertionError(f"Unexpected agent: {agent.name}")
 
     res1 = asyncio.run(
@@ -73,6 +108,7 @@ def test_factory_pause_and_resume_through_independent_review(tmp_path: Path):
             agent_runner=fake_runner,
             verifier=_passing_verifier,
             diff_provider=lambda: {"ok": True, "diff": "diff --git a/campusflow/service.py"},
+            security_scanner=_passing_security_scanner,
         )
     )
     assert called == ["IntakeAgent", "PlannerAgent"]
@@ -95,6 +131,7 @@ def test_factory_pause_and_resume_through_independent_review(tmp_path: Path):
             agent_runner=fake_runner,
             verifier=_passing_verifier,
             diff_provider=lambda: {"ok": True, "diff": "diff --git a/campusflow/service.py"},
+            security_scanner=_passing_security_scanner,
         )
     )
     assert called == [
@@ -103,11 +140,14 @@ def test_factory_pause_and_resume_through_independent_review(tmp_path: Path):
         "CoderAgent",
         "TestAnalystAgent",
         "ReviewerAgent",
+        "SecurityAgent",
     ]
     assert res2["status"] == "AWAITING_HUMAN_REVIEW"
     assert res2["paused"] is True
     assert res2["waiting_gate"] == "review"
     assert (tmp_path / "CR-001" / "06-review-report.md").is_file()
+    assert (tmp_path / "CR-001" / "07-security-report.md").is_file()
+    assert load_state("CR-001", runs_dir=tmp_path)["security"] == "PASS"
 
 
 def test_factory_blocks_review_when_deterministic_verification_fails(tmp_path: Path):
@@ -137,6 +177,7 @@ def test_factory_blocks_review_when_deterministic_verification_fails(tmp_path: P
     assert res["status"] == "VERIFICATION_FAILED"
     assert called == ["IntakeAgent", "PlannerAgent", "CoderAgent"]
     assert not (tmp_path / "CR-001" / "06-review-report.md").exists()
+    assert not (tmp_path / "CR-001" / "07-security-report.md").exists()
 
 
 def test_factory_interactive_mode_approves_plan_inline_and_continues(tmp_path: Path):
@@ -153,6 +194,8 @@ def test_factory_interactive_mode_approves_plan_inline_and_continues(tmp_path: P
             return "No test gaps."
         if agent.name == "ReviewerAgent":
             return "# Review\nNO FINDINGS"
+        if agent.name == "SecurityAgent":
+            return "# Security Review\nNO FINDINGS"
         return ""
 
     def fake_prompt(change_id: str, gate: str, artifact: str) -> tuple[str, str]:
@@ -167,6 +210,7 @@ def test_factory_interactive_mode_approves_plan_inline_and_continues(tmp_path: P
         agent_runner=fake_runner,
         verifier=_passing_verifier,
         diff_provider=lambda: {"ok": True, "diff": ""},
+        security_scanner=_passing_security_scanner,
         prompt_fn=fake_prompt,
     )
 
@@ -174,4 +218,5 @@ def test_factory_interactive_mode_approves_plan_inline_and_continues(tmp_path: P
     assert prompts_seen == ["plan", "review"]
     assert (tmp_path / "CR-001" / "03-human-plan-decision.json").is_file()
     assert (tmp_path / "CR-001" / "06-review-report.md").is_file()
+    assert (tmp_path / "CR-001" / "07-security-report.md").is_file()
     assert load_state("CR-001", runs_dir=tmp_path)["status"] == "AWAITING_HUMAN_REVIEW"
