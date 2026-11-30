@@ -156,14 +156,14 @@ async def run_adk_agent(
     raise RuntimeError("Agent execution failed after retries") from last_exc
 
 
-async def run_planning(
+async def run_intake(
     change_id: str,
     *,
     runs_dir: Path = RUNS_DIR,
     cr_dir: Path = CR_DIR,
     agent_runner: AgentRunnerFn = run_adk_agent,
 ) -> dict[str, Any]:
-    """Run Change Request -> Intake -> (stop on ambiguity) -> Planner -> Human Plan Gate."""
+    """Run IntakeAgent alone and persist 01-intake-report.md."""
     normalized = change_id.strip().upper()
     run_dir = init_run(normalized, runs_dir=runs_dir, cr_dir=cr_dir)
     cr_text = (run_dir / "00-change-request.md").read_text(encoding="utf-8")
@@ -197,12 +197,42 @@ async def run_planning(
             "plan_report": None,
         }
 
-    transition_state(
+    state = transition_state(
         normalized,
         "PLANNING",
         gate_updates={"requirements": "APPROVED"},
         runs_dir=runs_dir,
     )
+    return {
+        "change_id": normalized,
+        "status": state["status"],
+        "recommendation": recommendation,
+        "intake_report": str(intake_path),
+        "plan_report": None,
+    }
+
+
+async def run_planner(
+    change_id: str,
+    *,
+    runs_dir: Path = RUNS_DIR,
+    agent_runner: AgentRunnerFn = run_adk_agent,
+) -> dict[str, Any]:
+    """Run PlannerAgent alone using an existing 01-intake-report.md."""
+    normalized = change_id.strip().upper()
+    run_dir = get_run_dir(normalized, runs_dir=runs_dir)
+    state = load_state(normalized, runs_dir=runs_dir)
+    if state.get("status") == "CLARIFICATION_REQUIRED":
+        raise RuntimeError(
+            f"Cannot run PlannerAgent for {normalized}: requirements clarification is required."
+        )
+
+    intake_path = run_dir / "01-intake-report.md"
+    if not intake_path.is_file():
+        raise FileNotFoundError(f"Intake report not found: {intake_path}")
+
+    cr_text = (run_dir / "00-change-request.md").read_text(encoding="utf-8")
+    intake_report = intake_path.read_text(encoding="utf-8")
 
     planner_context = _load_repo_context(PLANNER_CONTEXT_DOCS)
     planner_prompt = (
@@ -222,7 +252,7 @@ async def run_planning(
     plan_path.write_text(plan_report + "\n", encoding="utf-8")
 
     if "STOP: HUMAN_CLARIFICATION_REQUIRED" in plan_report.upper():
-        state = transition_state(
+        updated = transition_state(
             normalized,
             "CLARIFICATION_REQUIRED",
             gate_updates={"requirements": "CLARIFICATION_REQUIRED"},
@@ -230,24 +260,47 @@ async def run_planning(
         )
         return {
             "change_id": normalized,
-            "status": state["status"],
+            "status": updated["status"],
             "recommendation": "HUMAN_CLARIFICATION_REQUIRED",
             "intake_report": str(intake_path),
             "plan_report": str(plan_path),
         }
 
-    state = transition_state(
+    updated = transition_state(
         normalized,
         "AWAITING_PLAN_APPROVAL",
         runs_dir=runs_dir,
     )
     return {
         "change_id": normalized,
-        "status": state["status"],
-        "recommendation": recommendation,
+        "status": updated["status"],
+        "recommendation": "PROCEED",
         "intake_report": str(intake_path),
         "plan_report": str(plan_path),
     }
+
+
+async def run_planning(
+    change_id: str,
+    *,
+    runs_dir: Path = RUNS_DIR,
+    cr_dir: Path = CR_DIR,
+    agent_runner: AgentRunnerFn = run_adk_agent,
+) -> dict[str, Any]:
+    """Run Change Request -> Intake -> (stop on ambiguity) -> Planner -> Human Plan Gate."""
+    intake_result = await run_intake(
+        change_id,
+        runs_dir=runs_dir,
+        cr_dir=cr_dir,
+        agent_runner=agent_runner,
+    )
+    if intake_result["recommendation"] != "PROCEED":
+        return intake_result
+    return await run_planner(
+        change_id,
+        runs_dir=runs_dir,
+        agent_runner=agent_runner,
+    )
 
 
 async def run_coder(
