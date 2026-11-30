@@ -329,6 +329,7 @@ async def run_factory(
 ) -> dict[str, Any]:
     """Master pause/resume orchestrator driven by runs/<CR-ID>/factory-state.json."""
     from .review import run_independent_review
+    from .review_cycle import run_fix_cycle
     from .security import run_security_review
     from .tools import get_git_diff, run_baseline_verification, run_security_scans
     from .verification import run_verification
@@ -360,6 +361,12 @@ async def run_factory(
         if status in PAUSE_GATE_MAP:
             gate, artifact = PAUSE_GATE_MAP[status]
             artifact_path = str(run_dir / artifact)
+            next_action = (
+                f"python scripts/record_review_decisions.py {normalized} --approve-clean "
+                f'--reason "<reason>"'
+                if gate == "review"
+                else f'python scripts/approve_gate.py {normalized} {gate} APPROVED "<reason>"'
+            )
             if not interactive:
                 return {
                     "change_id": normalized,
@@ -369,9 +376,7 @@ async def run_factory(
                     "gate_owner": GATE_OWNERS.get(gate, "Human Owner"),
                     "review_artifact": artifact_path,
                     "executed_steps": executed_steps,
-                    "next_action": (
-                        f'python scripts/approve_gate.py {normalized} {gate} APPROVED "<reason>"'
-                    ),
+                    "next_action": next_action,
                 }
 
             decision, reason = prompt_fn(normalized, gate, artifact_path)
@@ -384,9 +389,7 @@ async def run_factory(
                     "gate_owner": GATE_OWNERS.get(gate, "Human Owner"),
                     "review_artifact": artifact_path,
                     "executed_steps": executed_steps,
-                    "next_action": (
-                        f'python scripts/approve_gate.py {normalized} {gate} APPROVED "<reason>"'
-                    ),
+                    "next_action": next_action,
                 }
 
             record_gate_decision(
@@ -450,6 +453,17 @@ async def run_factory(
                     transition_to_human_review=True,
                 )
                 executed_steps.append("security_review")
+            continue
+
+        if status == "FIX_IN_PROGRESS":
+            await run_fix_cycle(
+                normalized,
+                runs_dir=runs_dir,
+                agent_runner=agent_runner,
+                verifier=active_verifier,
+                diff_provider=active_diff_provider,
+            )
+            executed_steps.append("fix_cycle")
             continue
 
         return {
