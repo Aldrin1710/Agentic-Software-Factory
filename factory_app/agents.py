@@ -21,7 +21,6 @@ from .tools import (
     run_pip_audit_scan,
     run_semgrep_scan,
     write_product_file,
-    write_run_evidence,
 )
 
 load_dotenv()
@@ -94,8 +93,11 @@ security_agent = LlmAgent(
 evidence_agent = LlmAgent(
     name="EvidenceAgent",
     model=GEMINI_MODEL,
-    description="Consolidates evidence without making the final release decision.",
+    description=(
+        "Read-only evidence consolidator that summarizes run artifacts without "
+        "fabricating evidence or making the final release decision."
+    ),
     instruction=EVIDENCE_INSTRUCTION,
-    tools=[*READ_TOOLS, write_run_evidence],
+    tools=READ_TOOLS,
     output_key="evidence_summary",
 )

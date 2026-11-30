@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,18 @@ DEFAULT_SEMGREP_TARGETS = ("campusflow", "factory_app", "scripts")
 DEFAULT_GITLEAKS_TARGETS = ("campusflow", "factory_app", "scripts", "tests")
 SEVERITY_LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
 BLOCKING_SEVERITIES = {"CRITICAL", "HIGH"}
+VALID_CHANGE_ID_RE = re.compile(r"^CR-[A-Z0-9]+(?:-[A-Z0-9]+)*$")
+PROTECTED_EVIDENCE_FILES = {
+    "factory-state.json",
+    "00-change-request.md",
+    "03-human-plan-decision.json",
+    "human-plan-decision.json",
+    "08-human-review-decisions.json",
+    "human-review-decision.json",
+    "12-release-decision.json",
+    "human-release-decision.json",
+    "human-requirements-decision.json",
+}
 
 
 def _safe_repo_path(relative_path: str) -> Path:
@@ -150,14 +163,38 @@ def get_git_diff(
 
 
 def write_run_evidence(change_id: str, filename: str, content: str) -> dict:
-    """Write only evidence files under runs/<CR-ID>/; never product code."""
-    if not change_id.startswith("CR-"):
-        return {"ok": False, "error": "change_id must start with CR-"}
-    if "/" in filename or "\\" in filename or not filename.endswith((".md", ".json", ".txt")):
+    """Write only non-protected evidence files strictly under runs/<CR-ID>/; never product code."""
+    cleaned_id = str(change_id).strip()
+    if not VALID_CHANGE_ID_RE.fullmatch(cleaned_id):
+        return {
+            "ok": False,
+            "error": "invalid change_id; expected strict CR-<ID> without path separators",
+        }
+    cleaned_name = str(filename).strip()
+    if (
+        not cleaned_name
+        or cleaned_name.startswith(".")
+        or "/" in cleaned_name
+        or "\\" in cleaned_name
+        or ".." in cleaned_name
+        or not cleaned_name.endswith((".md", ".json", ".txt"))
+    ):
         return {"ok": False, "error": "invalid evidence filename"}
-    folder = REPO_ROOT / "runs" / change_id
+    if cleaned_name.lower() in PROTECTED_EVIDENCE_FILES:
+        return {
+            "ok": False,
+            "error": f"cannot overwrite protected run file {cleaned_name!r}",
+        }
+
+    runs_root = (REPO_ROOT / "runs").resolve()
+    folder = (runs_root / cleaned_id).resolve()
+    if folder.parent != runs_root:
+        return {"ok": False, "error": "change_id escapes runs directory"}
+    path = (folder / cleaned_name).resolve()
+    if path.parent != folder:
+        return {"ok": False, "error": "filename escapes run directory"}
+
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / filename
     path.write_text(content, encoding="utf-8")
     return {"ok": True, "path": str(path.relative_to(REPO_ROOT))}
 
