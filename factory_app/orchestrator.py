@@ -323,11 +323,13 @@ async def run_factory(
     security_scanner: Callable[[], dict[str, Any]] | None = None,
     run_test_analyst: bool = True,
     run_security: bool = True,
+    run_evidence_agent: bool | None = None,
     interactive: bool = False,
     prompt_fn: GatePromptFn = default_console_gate_prompt,
     max_steps: int = 10,
 ) -> dict[str, Any]:
     """Master pause/resume orchestrator driven by runs/<CR-ID>/factory-state.json."""
+    from .evidence import run_evidence_packaging
     from .review import run_independent_review
     from .review_cycle import run_fix_cycle
     from .security import run_security_review
@@ -337,6 +339,9 @@ async def run_factory(
     active_verifier = verifier or run_baseline_verification
     active_diff_provider = diff_provider or get_git_diff
     active_security_scanner = security_scanner or run_security_scans
+    active_run_evidence_agent = (
+        run_test_analyst if run_evidence_agent is None else run_evidence_agent
+    )
 
     normalized = change_id.strip().upper()
     run_dir = get_run_dir(normalized, runs_dir=runs_dir)
@@ -464,6 +469,31 @@ async def run_factory(
                 diff_provider=active_diff_provider,
             )
             executed_steps.append("fix_cycle")
+            continue
+
+        if status == "EVIDENCE_PACKAGING":
+            evidence_result = await run_evidence_packaging(
+                normalized,
+                runs_dir=runs_dir,
+                agent_runner=agent_runner,
+                diff_provider=active_diff_provider,
+                run_evidence_agent=active_run_evidence_agent,
+                transition_to_release_gate=True,
+            )
+            executed_steps.append("evidence_packaging")
+            if not evidence_result["ok"]:
+                return {
+                    "change_id": normalized,
+                    "status": evidence_result["status"],
+                    "paused": True,
+                    "executed_steps": executed_steps,
+                    "release_readiness": evidence_result["release_readiness"],
+                    "blocking_reasons": evidence_result["blocking_reasons"],
+                    "message": (
+                        "Evidence packaging completed with NOT_READY; "
+                        "Release Gate remains blocked."
+                    ),
+                }
             continue
 
         return {
