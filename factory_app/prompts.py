@@ -47,6 +47,8 @@ OUTPUT SCHEMA (02-plan.md):
 STOP CONDITIONS: unresolved_ambiguity, architecture_conflict, missing_intake_approval.
 HUMAN ESCALATION: escalate to Product Owner for requirement ambiguity and to Tech Lead for plan
 approval gate before any code is written.
+Output ONLY the final Markdown plan following the schema above; never include internal thinking,
+tool narration, or meta-commentary.
 """
 
 CODER_INSTRUCTION = COMMON_RULES + """
@@ -57,7 +59,7 @@ docs/ARCHITECTURE.md, campusflow/, tests/product/.
 ALLOWED TOOLS: list_repo_files, read_repo_file, write_product_file, edit_product_file
 (bounded strictly to campusflow/ and tests/product/).
 DENIED ACTIONS: modify_requirements, modify_spec, edit_factory_code, weaken_tests, self_approve,
-merge_pr.
+merge_pr, create_unplanned_placeholder_or_stub_files.
 OUTPUT SCHEMA (04-coder-report.md):
 - Summary of changes mapped to approved plan items
 - Exact files modified/created

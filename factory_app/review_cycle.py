@@ -398,12 +398,20 @@ def _build_fix_prompt(
     plan_text: str,
     accepted_must_fix: list[dict[str, Any]],
     coder_context: str = "",
+    previous_reverification: str = "",
 ) -> str:
     findings_lines = "\n".join(
         f"- [{item['finding_id']}] ({item.get('source', 'reviewer')}): "
         f"{item['summary']} | Human reason: {item['reason']}"
         for item in accepted_must_fix
     )
+    recovery_section = ""
+    if previous_reverification.strip():
+        recovery_section = (
+            "\n\nPrevious Re-verification Failure (10-reverification.txt):\n"
+            "Fix every failing check below without weakening tests or altering requirements.\n"
+            f"{previous_reverification.strip()[:8_000]}"
+        )
     context_section = (
         f"\n\nCurrent Product & Test Files:\n{coder_context}" if coder_context.strip() else ""
     )
@@ -417,6 +425,7 @@ def _build_fix_prompt(
         f"Accepted MUST FIX Findings:\n{findings_lines}\n\n"
         f"Change Request ({change_id}):\n{cr_text}\n\n"
         f"Approved Plan:\n{plan_text}"
+        f"{recovery_section}"
         f"{context_section}"
     )
 
@@ -494,6 +503,11 @@ async def run_fix_cycle(
     )
 
     # Step 1: Scoped fix by CoderAgent (09-fix-report.md)
+    previous_reverification = ""
+    prev_reverification_path = run_dir / "10-reverification.txt"
+    if state.get("status") == "VERIFICATION_FAILED" and prev_reverification_path.is_file():
+        previous_reverification = prev_reverification_path.read_text(encoding="utf-8")
+
     transition_state(normalized_id, "FIX_IN_PROGRESS", runs_dir=runs_dir)
     coder_context = _load_repo_context(CODER_CONTEXT_FILES)
     fix_prompt = _build_fix_prompt(
@@ -502,6 +516,7 @@ async def run_fix_cycle(
         plan_text,
         authorized["accepted_must_fix"],
         coder_context=coder_context,
+        previous_reverification=previous_reverification,
     )
     fix_report = await agent_runner(coder_agent, fix_prompt, None)
     fix_path = run_dir / "09-fix-report.md"

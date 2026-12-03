@@ -1,0 +1,600 @@
+{
+  "schema_version": "1.0",
+  "change_id": "CR-002",
+  "generated_at": "2026-12-03T09:57:40.864000+00:00",
+  "mode": "agent",
+  "source_status": "EVIDENCE_PACKAGING",
+  "factory_status": "AWAITING_RELEASE_GATE",
+  "release_readiness": "READY",
+  "blocking_reasons": [],
+  "iterations": 5,
+  "timestamps": {
+    "run_created_at": "2026-12-03T07:18:06.237803+00:00",
+    "run_updated_at": "2026-12-03T09:57:40.999867+00:00",
+    "evidence_generated_at": "2026-12-03T09:57:40.864000+00:00"
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-03T07:27:53.544681+00:00",
+      "from_status": "INTAKE_PENDING",
+      "to_status": "PLANNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T07:37:28.927957+00:00",
+      "from_status": "PLANNING",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:02:10.069321+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:16:58.382395+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "IMPLEMENTING",
+      "actor": "Tech Lead",
+      "note": "Human gate 'plan' -> APPROVED: Plan alineado a API -> Service -> Repository y ACs de CR-002"
+    },
+    {
+      "timestamp": "2026-12-03T08:21:26.667151+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Starting CoderAgent implementation."
+    },
+    {
+      "timestamp": "2026-12-03T08:21:43.395574+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:30:25.018444+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:31:18.109590+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:38:49.255311+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 1)."
+    },
+    {
+      "timestamp": "2026-12-03T08:39:02.685906+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:41:58.167827+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:42:43.978936+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:48:51.873809+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 2)."
+    },
+    {
+      "timestamp": "2026-12-03T08:49:03.139285+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:02:34.006819+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:03:22.819067+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:03:43.739681+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 3)."
+    },
+    {
+      "timestamp": "2026-12-03T09:03:53.965885+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:05:25.156296+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:06:14.357325+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "INDEPENDENT_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:16:19.280885+00:00",
+      "from_status": "INDEPENDENT_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:21:52.111019+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:33:53.492565+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:38:04.168290+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> MODIFIED: Accepted MUST FIX security finding from 07-security-report.md; fix cycle required before release"
+    },
+    {
+      "timestamp": "2026-12-03T09:43:11.216828+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:43:28.662903+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:44:18.369777+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:50:54.914902+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:51:26.682701+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:52:22.573794+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "ReviewerAgent",
+      "note": "Completed fix cycle iteration 5 (verdict=ALL_MUST_FIX_RESOLVED)."
+    },
+    {
+      "timestamp": "2026-12-03T09:54:25.800468+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:57:26.487199+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> APPROVED: Verified 09-fix-report.md, 10-reverification.txt (PASS), 11-rereview.md (ALL_MUST_FIX_RESOLVED) and 07-security-report.md (PASS)"
+    },
+    {
+      "timestamp": "2026-12-03T09:57:40.999867+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_RELEASE_GATE",
+      "actor": "factory",
+      "note": ""
+    }
+  ],
+  "metrics": {
+    "rate_limit_retries": 0,
+    "verification_runs": 6,
+    "verification_passes": 2,
+    "verification_failures": 4,
+    "review_runs": 2,
+    "security_runs": 3,
+    "fix_cycles": 2
+  },
+  "artifacts": {
+    "inventory": {
+      "factory-state.json": {
+        "present": true,
+        "required": true,
+        "file": "factory-state.json",
+        "size_bytes": 7783
+      },
+      "00-change-request.md": {
+        "present": true,
+        "required": true,
+        "file": "00-change-request.md",
+        "size_bytes": 348
+      },
+      "01-intake-report.md": {
+        "present": true,
+        "required": true,
+        "file": "01-intake-report.md",
+        "size_bytes": 1430
+      },
+      "human-requirements-decision.json": {
+        "present": false,
+        "required": false,
+        "file": null,
+        "size_bytes": null
+      },
+      "02-plan.md": {
+        "present": true,
+        "required": true,
+        "file": "02-plan.md",
+        "size_bytes": 2537
+      },
+      "03-human-plan-decision.json": {
+        "present": true,
+        "required": true,
+        "file": "03-human-plan-decision.json",
+        "size_bytes": 237
+      },
+      "04-coder-report.md": {
+        "present": true,
+        "required": true,
+        "file": "04-coder-report.md",
+        "size_bytes": 642
+      },
+      "05-verification.txt": {
+        "present": true,
+        "required": true,
+        "file": "05-verification.txt",
+        "size_bytes": 3574
+      },
+      "06-review-report.md": {
+        "present": true,
+        "required": true,
+        "file": "06-review-report.md",
+        "size_bytes": 3920
+      },
+      "07-security-report.md": {
+        "present": true,
+        "required": true,
+        "file": "07-security-report.md",
+        "size_bytes": 7444
+      },
+      "08-human-review-decisions.json": {
+        "present": true,
+        "required": true,
+        "file": "08-human-review-decisions.json",
+        "size_bytes": 417
+      },
+      "08-human-review-decisions.md": {
+        "present": true,
+        "required": true,
+        "file": "08-human-review-decisions.md",
+        "size_bytes": 543
+      },
+      "09-fix-report.md": {
+        "present": true,
+        "required": true,
+        "file": "09-fix-report.md",
+        "size_bytes": 333
+      },
+      "10-reverification.txt": {
+        "present": true,
+        "required": true,
+        "file": "10-reverification.txt",
+        "size_bytes": 1878
+      },
+      "11-rereview.md": {
+        "present": true,
+        "required": true,
+        "file": "11-rereview.md",
+        "size_bytes": 4066
+      },
+      "12-release-decision.json": {
+        "present": false,
+        "required": false,
+        "file": null,
+        "size_bytes": null
+      }
+    },
+    "present": [
+      "factory-state.json",
+      "00-change-request.md",
+      "01-intake-report.md",
+      "02-plan.md",
+      "03-human-plan-decision.json",
+      "04-coder-report.md",
+      "05-verification.txt",
+      "06-review-report.md",
+      "07-security-report.md",
+      "08-human-review-decisions.json",
+      "08-human-review-decisions.md",
+      "09-fix-report.md",
+      "10-reverification.txt",
+      "11-rereview.md"
+    ],
+    "missing": [
+      "human-requirements-decision.json",
+      "12-release-decision.json"
+    ],
+    "missing_required": []
+  },
+  "verification": {
+    "state_verdict": "PASS",
+    "effective_overall": "PASS",
+    "effective_source": "10-reverification.txt",
+    "initial": {
+      "present": true,
+      "file": "05-verification.txt",
+      "overall": "PASS",
+      "timestamp_utc": "2026-12-03T09:06:10.847612+00:00",
+      "checks": [
+        {
+          "index": 1,
+          "command": "C:\\Users\\erive\\Documents\\Proyecto_IA\\Agentic-Software-Factory\\.venv\\Scripts\\python.exe -m pytest -q",
+          "status": "PASS",
+          "exit_code": 0
+        },
+        {
+          "index": 2,
+          "command": "C:\\Users\\erive\\Documents\\Proyecto_IA\\Agentic-Software-Factory\\.venv\\Scripts\\python.exe -m ruff check campusflow tests factory_app scripts",
+          "status": "PASS",
+          "exit_code": 0
+        }
+      ],
+      "pytest_summary": "112 passed, 1 xfailed, 3 warnings in 44.17s",
+      "ruff_passed": true,
+      "has_test_analyst_report": true
+    },
+    "reverification": {
+      "present": true,
+      "file": "10-reverification.txt",
+      "overall": "PASS",
+      "timestamp_utc": "2026-12-03T09:52:12.018503+00:00",
+      "checks": [
+        {
+          "index": 1,
+          "command": "C:\\Users\\erive\\Documents\\Proyecto_IA\\Agentic-Software-Factory\\.venv\\Scripts\\python.exe -m pytest -q",
+          "status": "PASS",
+          "exit_code": 0
+        },
+        {
+          "index": 2,
+          "command": "C:\\Users\\erive\\Documents\\Proyecto_IA\\Agentic-Software-Factory\\.venv\\Scripts\\python.exe -m ruff check campusflow tests factory_app scripts",
+          "status": "PASS",
+          "exit_code": 0
+        }
+      ],
+      "pytest_summary": "113 passed, 1 xfailed, 3 warnings in 43.45s",
+      "ruff_passed": true,
+      "has_test_analyst_report": false
+    }
+  },
+  "review": {
+    "state_verdict": "PASS",
+    "initial_report": {
+      "present": true,
+      "file": "06-review-report.md",
+      "findings": {
+        "must_fix": 0,
+        "should_fix": 2,
+        "optional": 0,
+        "total": 2,
+        "has_must_fix": false
+      }
+    },
+    "human_triage": {
+      "present": true,
+      "file": "08-human-review-decisions.json",
+      "markdown_present": true,
+      "gate_decision": "APPROVED",
+      "accepted_must_fix_ids": [],
+      "triaged_count": 0,
+      "decision_counts": {
+        "ACCEPTED": 0,
+        "DEFERRED": 0,
+        "REJECTED": 0
+      },
+      "requires_markdown": true,
+      "error": null
+    },
+    "rereview": {
+      "present": true,
+      "file": "11-rereview.md",
+      "verdict": "ALL_MUST_FIX_RESOLVED",
+      "findings": {
+        "must_fix": 0,
+        "should_fix": 0,
+        "optional": 0,
+        "total": 0,
+        "has_must_fix": false
+      }
+    }
+  },
+  "security": {
+    "state_verdict": "PASS",
+    "present": true,
+    "file": "07-security-report.md",
+    "overall": "PASS",
+    "blocks_flow": false,
+    "timestamp_utc": "2026-12-03T09:54:25.799026+00:00",
+    "missing_scanners": [],
+    "severity_counts": {
+      "CRITICAL": 0,
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "INFO": 0
+    },
+    "scanners": {
+      "semgrep": {
+        "category": "SAST",
+        "status": "PASS",
+        "available": true,
+        "returncode": 0,
+        "blocks_flow": false,
+        "severity_counts": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 0,
+          "LOW": 0,
+          "INFO": 0
+        }
+      },
+      "pip-audit": {
+        "category": "SCA",
+        "status": "PASS",
+        "available": true,
+        "returncode": 0,
+        "blocks_flow": false,
+        "severity_counts": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 0,
+          "LOW": 0,
+          "INFO": 0
+        }
+      },
+      "gitleaks": {
+        "category": "SECRET_SCAN",
+        "status": "PASS",
+        "available": true,
+        "returncode": 0,
+        "blocks_flow": false,
+        "severity_counts": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 0,
+          "LOW": 0,
+          "INFO": 0
+        }
+      }
+    },
+    "agent_review_executed": true,
+    "agent_findings": null
+  },
+  "human_gates": {
+    "requirements": {
+      "state_status": "APPROVED",
+      "evidence_file": null,
+      "recorded_decision": null,
+      "recorded_by": null,
+      "recorded_at": null,
+      "reason": null,
+      "verified": true,
+      "note": "IntakeAgent recommended PROCEED (no ambiguity; PO clarification file not required)."
+    },
+    "plan": {
+      "state_status": "APPROVED",
+      "evidence_file": "03-human-plan-decision.json",
+      "recorded_decision": "APPROVED",
+      "recorded_by": "Tech Lead",
+      "recorded_at": "2026-12-03T08:16:58.383029+00:00",
+      "reason": "Plan alineado a API -> Service -> Repository y ACs de CR-002",
+      "verified": true,
+      "note": null
+    },
+    "review": {
+      "state_status": "APPROVED",
+      "evidence_file": "08-human-review-decisions.json",
+      "recorded_decision": "APPROVED",
+      "recorded_by": "Human Reviewer",
+      "recorded_at": "2026-12-03T09:57:26.487850+00:00",
+      "reason": "Verified 09-fix-report.md, 10-reverification.txt (PASS), 11-rereview.md (ALL_MUST_FIX_RESOLVED) and 07-security-report.md (PASS)",
+      "verified": true,
+      "note": null
+    },
+    "release": {
+      "state_status": "PENDING",
+      "evidence_file": null,
+      "recorded_decision": null,
+      "recorded_by": null,
+      "recorded_at": null,
+      "reason": null,
+      "verified": false,
+      "note": null
+    }
+  },
+  "code_and_tests": {
+    "git_diff_available": true,
+    "code_files": [
+      "campusflow/api.py",
+      "campusflow/errors.py",
+      "campusflow/repository.py",
+      "campusflow/service.py"
+    ],
+    "test_files": [
+      "tests/product/test_service.py"
+    ],
+    "report_cited_code_files": [
+      "campusflow/api.py",
+      "campusflow/errors.py",
+      "campusflow/service.py"
+    ],
+    "report_cited_test_files": [
+      "tests/product/test_service.py"
+    ]
+  },
+  "evidence_agent": {
+    "executed": true,
+    "advisory_recommendation": "READY",
+    "summary_section": "traceability.md#evidenceagent-advisory-summary"
+  }
+}

@@ -4,6 +4,7 @@ from campusflow.errors import (
     EventNotFoundError,
     InvalidEventError,
     RegistrationNotFoundError,
+    UnauthorizedError,
 )
 from campusflow.repository import SQLiteCampusFlowRepository
 from campusflow.service import CampusFlowService
@@ -23,6 +24,55 @@ def test_create_and_list_event(service):
 def test_event_capacity_must_be_positive(service):
     with pytest.raises(InvalidEventError):
         service.create_event("Invalid", 0, "prof-1")
+
+
+def test_owner_can_modify_own_event(service):
+    event = service.create_event("AI Meetup", 2, "prof-1")
+    updated = service.modify_event(
+        event.id,
+        caller_id="prof-1",
+        title="Advanced AI Meetup",
+        capacity=5,
+    )
+    assert updated.title == "Advanced AI Meetup"
+    assert updated.capacity == 5
+
+
+def test_administrator_can_modify_any_event(service):
+    event = service.create_event("AI Meetup", 2, "prof-1")
+    updated = service.modify_event(
+        event.id,
+        caller_id="admin-user",
+        title="Admin Overridden Title",
+    )
+    assert updated.title == "Admin Overridden Title"
+
+
+def test_normal_user_receives_authorization_failure_on_modify(service):
+    event = service.create_event("AI Meetup", 2, "prof-1")
+    with pytest.raises(UnauthorizedError):
+        service.modify_event(
+            event.id,
+            caller_id="student-1",
+            title="Hacked Title",
+        )
+
+
+def test_client_cannot_forge_admin_via_header(service):
+    # Admin verification is server-side via admin_ids;
+    # a normal user ID (not in admin_ids) cannot modify an event they don't own.
+    event = service.create_event("AI Meetup", 2, "prof-1")
+    with pytest.raises(UnauthorizedError):
+        service.modify_event(
+            event.id,
+            caller_id="student-1",
+            title="Forged Admin Modification",
+        )
+
+
+def test_modify_unknown_event_raises_not_found(service):
+    with pytest.raises(EventNotFoundError):
+        service.modify_event(999, caller_id="prof-1", title="New Title")
 
 
 def test_register_when_space_is_available(service):

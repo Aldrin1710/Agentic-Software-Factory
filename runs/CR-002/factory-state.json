@@ -1,0 +1,266 @@
+{
+  "change_id": "CR-002",
+  "created_at": "2026-12-03T07:18:06.237803+00:00",
+  "status": "READY_FOR_HUMAN_MERGE",
+  "human_gates": {
+    "requirements": "APPROVED",
+    "plan": "APPROVED",
+    "review": "APPROVED",
+    "release": "APPROVED"
+  },
+  "verification": "PASS",
+  "review": "PASS",
+  "security": "PASS",
+  "iterations": 5,
+  "history": [
+    {
+      "timestamp": "2026-12-03T07:27:53.544681+00:00",
+      "from_status": "INTAKE_PENDING",
+      "to_status": "PLANNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T07:37:28.927957+00:00",
+      "from_status": "PLANNING",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:02:10.069321+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:16:58.382395+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "IMPLEMENTING",
+      "actor": "Tech Lead",
+      "note": "Human gate 'plan' -> APPROVED: Plan alineado a API -> Service -> Repository y ACs de CR-002"
+    },
+    {
+      "timestamp": "2026-12-03T08:21:26.667151+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Starting CoderAgent implementation."
+    },
+    {
+      "timestamp": "2026-12-03T08:21:43.395574+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:30:25.018444+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:31:18.109590+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:38:49.255311+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 1)."
+    },
+    {
+      "timestamp": "2026-12-03T08:39:02.685906+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:41:58.167827+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:42:43.978936+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T08:48:51.873809+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 2)."
+    },
+    {
+      "timestamp": "2026-12-03T08:49:03.139285+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:02:34.006819+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:03:22.819067+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:03:43.739681+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 3)."
+    },
+    {
+      "timestamp": "2026-12-03T09:03:53.965885+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:05:25.156296+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:06:14.357325+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "INDEPENDENT_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:16:19.280885+00:00",
+      "from_status": "INDEPENDENT_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:21:52.111019+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:33:53.492565+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:38:04.168290+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> MODIFIED: Accepted MUST FIX security finding from 07-security-report.md; fix cycle required before release"
+    },
+    {
+      "timestamp": "2026-12-03T09:43:11.216828+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:43:28.662903+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:44:18.369777+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:50:54.914902+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:51:26.682701+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:52:22.573794+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "ReviewerAgent",
+      "note": "Completed fix cycle iteration 5 (verdict=ALL_MUST_FIX_RESOLVED)."
+    },
+    {
+      "timestamp": "2026-12-03T09:54:25.800468+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T09:57:26.487199+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> APPROVED: Verified 09-fix-report.md, 10-reverification.txt (PASS), 11-rereview.md (ALL_MUST_FIX_RESOLVED) and 07-security-report.md (PASS)"
+    },
+    {
+      "timestamp": "2026-12-03T09:57:40.999867+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_RELEASE_GATE",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T10:05:40.801981+00:00",
+      "from_status": "AWAITING_RELEASE_GATE",
+      "to_status": "READY_FOR_HUMAN_MERGE",
+      "actor": "Release Manager",
+      "note": "Human gate 'release' -> APPROVED: All gates passed: plan approved, reverification PASS, security PASS, review approved after SEC-001 fix cycle, traceability and factory-run.json complete"
+    }
+  ],
+  "metrics": {
+    "rate_limit_retries": 0,
+    "verification_runs": 6,
+    "verification_passes": 2,
+    "verification_failures": 4,
+    "review_runs": 2,
+    "security_runs": 3,
+    "fix_cycles": 2
+  },
+  "updated_at": "2026-12-03T10:05:40.801981+00:00",
+  "evidence": "READY"
+}

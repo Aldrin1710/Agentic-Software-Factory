@@ -1,0 +1,37 @@
+{
+  "change_id": "CR-002",
+  "gate": "release",
+  "decision": "APPROVED",
+  "reason": "All gates passed: plan approved, reverification PASS, security PASS, review approved after SEC-001 fix cycle, traceability and factory-run.json complete",
+  "recorded_at": "2026-12-03T10:05:40.803774+00:00",
+  "recorded_by": "Release Manager",
+  "final_status": "READY_FOR_HUMAN_MERGE",
+  "auto_merge": false,
+  "readiness_checks": {
+    "plan_gate": {
+      "ok": true,
+      "recorded_by": "Tech Lead"
+    },
+    "verification": {
+      "ok": true,
+      "artifact": "10-reverification.txt"
+    },
+    "security": {
+      "ok": true,
+      "artifact": "07-security-report.md"
+    },
+    "review_gate": {
+      "ok": true,
+      "recorded_by": "Human Reviewer",
+      "rereview_present": true
+    },
+    "traceability": {
+      "ok": true,
+      "artifact": "traceability.md"
+    },
+    "factory_run": {
+      "ok": true,
+      "artifact": "factory-run.json"
+    }
+  }
+}
