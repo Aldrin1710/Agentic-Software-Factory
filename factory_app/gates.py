@@ -9,10 +9,10 @@ from .state import RUNS_DIR, VALID_STATUSES, get_run_dir, load_state, transition
 VALID_GATES = {"requirements", "plan", "review", "release"}
 VALID_DECISIONS = {"APPROVED", "MODIFIED", "REJECTED", "DEFERRED"}
 GATE_OWNERS = {
-    "requirements": "Giuseph Alexis Chan Torres (Product Owner)",
-    "plan": "Aldrin Enrique Novelo Góngora (Tech Lead)",
-    "review": "Erick Ricardo Vega Nolasco (Human Reviewer)",
-    "release": "Aldrin Enrique Novelo Góngora (Release Manager)",
+    "requirements": "Product Owner",
+    "plan": "Tech Lead",
+    "review": "Human Reviewer",
+    "release": "Release Manager",
 }
 
 GATE_EVIDENCE_CANDIDATES: dict[str, tuple[str, ...]] = {

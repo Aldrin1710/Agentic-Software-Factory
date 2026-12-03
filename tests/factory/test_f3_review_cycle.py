@@ -156,7 +156,7 @@ def test_human_review_decisions_with_must_fix_generates_08_md_and_enters_fix_in_
     assert json_path.is_file()
 
     md_text = md_path.read_text(encoding="utf-8")
-    assert "Erick Ricardo Vega Nolasco (Human Reviewer)" in md_text
+    assert "Human Reviewer" in md_text
     assert "REV-001" in md_text
     assert "ACCEPTED" in md_text
     assert "FIX_IN_PROGRESS" in md_text
