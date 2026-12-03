@@ -1,0 +1,8 @@
+{
+  "change_id": "CR-004",
+  "gate": "plan",
+  "decision": "APPROVED",
+  "reason": "Plan approved: CSV export via CampusFlowService using Python csv module aligns with API -> Service -> Repository and CR-004 ACs (active registrations only)",
+  "recorded_at": "2026-12-03T20:39:11.994449+00:00",
+  "recorded_by": "Tech Lead"
+}

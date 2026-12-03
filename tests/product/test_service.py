@@ -191,3 +191,76 @@ def test_api_duplicate_registration_returns_409():
         json={"user_id": "student-1"},
     )
     assert reg2.status_code == 409
+
+
+def test_export_event_registrations_csv_success(service):
+    event = service.create_event("CSV Workshop", 5, "owner-1")
+    service.register(event.id, "student-1")
+    service.register(event.id, "student,with,comma")
+
+    csv_data = service.export_event_registrations_csv(event.id, caller_id="owner-1")
+    lines = csv_data.strip().splitlines()
+    assert lines[0] == "event_id,user_id,status"
+    assert lines[1] == f"{event.id},student-1,ACTIVE"
+    assert lines[2] == f'{event.id},"student,with,comma",ACTIVE'
+
+
+def test_export_event_registrations_csv_unknown_event_raises_not_found(service):
+    with pytest.raises(EventNotFoundError):
+        service.export_event_registrations_csv(999, caller_id="owner-1")
+
+
+def test_export_event_registrations_csv_unauthorized(service):
+    event = service.create_event("CSV Workshop", 5, "owner-1")
+    service.register(event.id, "student-1")
+    with pytest.raises(UnauthorizedError):
+        service.export_event_registrations_csv(event.id, caller_id="student-2")
+
+
+def test_export_event_registrations_csv_missing_caller_id_raises_type_error(service):
+    event = service.create_event("CSV Workshop", 5, "owner-1")
+    with pytest.raises(TypeError):
+        service.export_event_registrations_csv(event.id)  # type: ignore[call-arg]
+
+
+def test_export_event_registrations_csv_formula_injection_neutralized(service):
+    event = service.create_event("CSV Workshop", 5, "owner-1")
+    service.register(event.id, "=SUM(A1:A10)")
+    service.register(event.id, "+cmd|' /C calc'")
+    service.register(event.id, "-1+1")
+    service.register(event.id, "@SUM")
+    service.register(event.id, "normal-user")
+
+    csv_data = service.export_event_registrations_csv(event.id, caller_id="owner-1")
+    lines = csv_data.strip().splitlines()
+    assert lines[1] == f"{event.id},'=SUM(A1:A10),ACTIVE"
+    assert lines[2] == f"{event.id},'+cmd|' /C calc',ACTIVE"
+    assert lines[3] == f"{event.id},'-1+1,ACTIVE"
+    assert lines[4] == f"{event.id},'@SUM,ACTIVE"
+    assert lines[5] == f"{event.id},normal-user,ACTIVE"
+
+
+def test_export_event_registrations_csv_empty_event_boundary(service):
+    event = service.create_event("Empty Event", 5, "owner-1")
+    csv_data = service.export_event_registrations_csv(event.id, caller_id="owner-1")
+    lines = csv_data.strip().splitlines()
+    assert len(lines) == 1
+    assert lines[0] == "event_id,user_id,status"
+
+
+def test_export_event_registrations_csv_quote_and_newline_escaping(service):
+    event = service.create_event("Complex Event", 5, "owner-1")
+    service.register(event.id, 'user"with"quotes')
+    service.register(event.id, "user\nwith\nnewline")
+    service.register(event.id, 'user\n"with"\nboth')
+
+    csv_data = service.export_event_registrations_csv(event.id, caller_id="owner-1")
+    # Using csv reader to verify robust parsing of escaped quotes and newlines
+    import csv
+    import io
+    reader = csv.reader(io.StringIO(csv_data))
+    rows = list(reader)
+    assert rows[0] == ["event_id", "user_id", "status"]
+    assert rows[1][1] == 'user"with"quotes'
+    assert rows[2][1] == "user\nwith\nnewline"
+    assert rows[3][1] == 'user\n"with"\nboth'

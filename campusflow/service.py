@@ -1,3 +1,6 @@
+import csv
+import io
+
 from .errors import (
     DuplicateRegistrationError,
     EventNotFoundError,
@@ -110,3 +113,29 @@ class CampusFlowService:
 
         if was_active:
             self.repository.promote_first_waitlisted(event_id)
+
+    def export_event_registrations_csv(
+        self, event_id: int, caller_id: str
+    ) -> str:
+        event = self.repository.get_event(event_id)
+        if event is None:
+            raise EventNotFoundError(f"event {event_id} not found")
+
+        is_admin_user = self.is_admin(caller_id)
+        if not is_admin_user and event.owner_id != caller_id:
+            raise UnauthorizedError(
+                f"user {caller_id!r} is not authorized to export "
+                f"registrations for event {event_id}"
+            )
+
+        active_regs = self.repository.list_active_registrations(event_id)
+
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["event_id", "user_id", "status"])
+        for reg in active_regs:
+            user_id = reg.user_id
+            if user_id and user_id[0] in ("=", "+", "-", "@"):
+                user_id = "'" + user_id
+            writer.writerow([reg.event_id, user_id, reg.status])
+        return output.getvalue()

@@ -129,6 +129,14 @@ class SQLiteCampusFlowRepository:
         self.connection.commit()
         return Registration(row["event_id"], row["user_id"], "ACTIVE")
 
+    def list_active_registrations(self, event_id: int) -> list[Registration]:
+        rows = self.connection.execute(
+            "SELECT event_id, user_id, status FROM registrations "
+            "WHERE event_id = ? AND status = 'ACTIVE' ORDER BY id",
+            (event_id,),
+        ).fetchall()
+        return [Registration(r["event_id"], r["user_id"], r["status"]) for r in rows]
+
     def list_registrations(self, event_id: int) -> list[Registration]:
         rows = self.connection.execute(
             "SELECT event_id, user_id, status FROM registrations WHERE event_id = ? ORDER BY id",

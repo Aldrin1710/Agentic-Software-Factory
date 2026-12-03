@@ -1,0 +1,238 @@
+{
+  "change_id": "CR-004",
+  "created_at": "2026-12-03T20:34:41.377080+00:00",
+  "status": "READY_FOR_HUMAN_MERGE",
+  "human_gates": {
+    "requirements": "APPROVED",
+    "plan": "APPROVED",
+    "review": "APPROVED",
+    "release": "APPROVED"
+  },
+  "verification": "PASS",
+  "review": "PASS",
+  "security": "PASS",
+  "iterations": 4,
+  "history": [
+    {
+      "timestamp": "2026-12-03T20:34:44.281837+00:00",
+      "from_status": "INTAKE_PENDING",
+      "to_status": "PLANNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:36:14.632587+00:00",
+      "from_status": "PLANNING",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:39:11.993819+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "IMPLEMENTING",
+      "actor": "Tech Lead",
+      "note": "Human gate 'plan' -> APPROVED: Plan approved: CSV export via CampusFlowService using Python csv module aligns with API -> Service -> Repository and CR-004 ACs (active registrations only)"
+    },
+    {
+      "timestamp": "2026-12-03T20:41:05.388250+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Starting CoderAgent implementation."
+    },
+    {
+      "timestamp": "2026-12-03T20:41:26.380710+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:45:21.675456+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:46:05.160319+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:48:20.541940+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 1)."
+    },
+    {
+      "timestamp": "2026-12-03T20:48:28.447052+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:50:56.014859+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:51:38.051999+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "INDEPENDENT_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:52:48.458458+00:00",
+      "from_status": "INDEPENDENT_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T20:55:33.740856+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:06:00.704311+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:07:14.501393+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> MODIFIED: Accepted SecurityAgent MUST FIX (authorization + CSV formula neutralization) and Reviewer boundary/escaping tests before release"
+    },
+    {
+      "timestamp": "2026-12-03T21:08:40.843699+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:08:57.803212+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:09:36.922214+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:10:30.154708+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:10:55.868393+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:11:40.538952+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "ReviewerAgent",
+      "note": "Completed fix cycle iteration 3 (verdict=ALL_MUST_FIX_RESOLVED)."
+    },
+    {
+      "timestamp": "2026-12-03T21:12:57.437246+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:14:37.366456+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> MODIFIED: Close auth bypass when X-User-ID header is omitted"
+    },
+    {
+      "timestamp": "2026-12-03T21:14:45.628108+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:15:04.335927+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:15:46.174536+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "ReviewerAgent",
+      "note": "Completed fix cycle iteration 4 (verdict=ALL_MUST_FIX_RESOLVED)."
+    },
+    {
+      "timestamp": "2026-12-03T21:17:34.441913+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:18:19.258494+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> APPROVED: Verified 09-fix-report.md, 10-reverification.txt (PASS), 11-rereview.md (ALL_MUST_FIX_RESOLVED), and 07-security-report.md (PASS) after enforcing mandatory X-User-ID authorization, CSV formula neutralization, and empty/escaping boundary tests"
+    },
+    {
+      "timestamp": "2026-12-03T21:18:55.515502+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_RELEASE_GATE",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:20:27.591472+00:00",
+      "from_status": "AWAITING_RELEASE_GATE",
+      "to_status": "READY_FOR_HUMAN_MERGE",
+      "actor": "Release Manager",
+      "note": "Human gate 'release' -> APPROVED: All gates passed: CSV export implemented with mandatory owner/admin authorization, CSV formula neutralization, RFC 4180 escaping and empty-event tests, reverification PASS, security PASS, and traceability complete 7"
+    }
+  ],
+  "metrics": {
+    "rate_limit_retries": 0,
+    "verification_runs": 5,
+    "verification_passes": 3,
+    "verification_failures": 2,
+    "review_runs": 3,
+    "security_runs": 4,
+    "fix_cycles": 3
+  },
+  "updated_at": "2026-12-03T21:20:27.591472+00:00",
+  "evidence": "READY"
+}
