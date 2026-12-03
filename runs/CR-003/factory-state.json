@@ -1,0 +1,233 @@
+{
+  "change_id": "CR-003",
+  "created_at": "2026-12-03T16:36:35.236021+00:00",
+  "status": "READY_FOR_HUMAN_MERGE",
+  "human_gates": {
+    "requirements": "APPROVED",
+    "plan": "APPROVED",
+    "review": "APPROVED",
+    "release": "APPROVED"
+  },
+  "verification": "PASS",
+  "review": "PASS",
+  "security": "PASS",
+  "iterations": 4,
+  "history": [
+    {
+      "timestamp": "2026-12-03T16:40:05.972688+00:00",
+      "from_status": "INTAKE_PENDING",
+      "to_status": "PLANNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T16:41:40.710968+00:00",
+      "from_status": "PLANNING",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T16:53:39.236030+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "IMPLEMENTING",
+      "actor": "Tech Lead",
+      "note": "Human gate 'plan' -> APPROVED: Plan approved; Tech Lead decision: enforce uniqueness in both CampusFlowService and SQLite UNIQUE(event_id, user_id)"
+    },
+    {
+      "timestamp": "2026-12-03T16:55:52.064762+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Starting CoderAgent implementation."
+    },
+    {
+      "timestamp": "2026-12-03T16:57:26.149992+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "orchestrator",
+      "note": "Gemini API 429 exhausted after 3 attempt(s). Resume with: uv run python scripts/run_coder.py CR-003",
+      "event_type": "RATE_LIMIT_429",
+      "stage": "coder"
+    },
+    {
+      "timestamp": "2026-12-03T17:34:51.897600+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Starting CoderAgent implementation."
+    },
+    {
+      "timestamp": "2026-12-03T17:35:17.649130+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:36:39.097093+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:37:43.670567+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:38:45.909876+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 1)."
+    },
+    {
+      "timestamp": "2026-12-03T17:39:00.449880+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:39:44.101591+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:40:43.555011+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "INDEPENDENT_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:42:41.294941+00:00",
+      "from_status": "INDEPENDENT_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:45:11.241817+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:49:33.882758+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> MODIFIED: Elevating coverage gaps to MUST FIX so CR-003 evidence covers HTTP 409, capacity preservation, and root cause"
+    },
+    {
+      "timestamp": "2026-12-03T17:51:19.963699+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:52:04.233539+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T17:53:26.614407+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T18:01:04.795230+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T18:01:17.315959+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T18:02:02.906250+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T18:08:22.735599+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T18:09:24.566433+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T18:10:17.999716+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "ReviewerAgent",
+      "note": "Completed fix cycle iteration 4 (verdict=ALL_MUST_FIX_RESOLVED)."
+    },
+    {
+      "timestamp": "2026-12-03T18:15:53.027196+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> APPROVED: Verified 09-fix-report.md, 10-reverification.txt (118 passed, 0 xfailed, ruff PASS), 11-rereview.md (ALL_MUST_FIX_RESOLVED), and security PASS"
+    },
+    {
+      "timestamp": "2026-12-03T18:22:29.212349+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_RELEASE_GATE",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T18:28:17.488954+00:00",
+      "from_status": "AWAITING_RELEASE_GATE",
+      "to_status": "READY_FOR_HUMAN_MERGE",
+      "actor": "Release Manager",
+      "note": "Human gate 'release' -> APPROVED: All gates passed: Service + SQLite UNIQUE decision implemented, xfail converted to PASS (118 passed, 0 xfailed, ruff PASS), HTTP 409 and capacity non-consumption verified, security PASS, and traceability complete"
+    }
+  ],
+  "metrics": {
+    "rate_limit_retries": 2,
+    "verification_runs": 5,
+    "verification_passes": 2,
+    "verification_failures": 3,
+    "review_runs": 2,
+    "security_runs": 1,
+    "fix_cycles": 3
+  },
+  "updated_at": "2026-12-03T18:28:17.488954+00:00",
+  "checkpoint": {
+    "stage": "coder",
+    "reason": "RATE_LIMIT_429",
+    "resume_command": "uv run python scripts/run_coder.py CR-003",
+    "attempts": 3,
+    "recorded_at": "2026-12-03T16:57:26.139229+00:00"
+  },
+  "evidence": "READY"
+}

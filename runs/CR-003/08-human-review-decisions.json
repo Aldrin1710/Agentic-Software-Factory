@@ -1,0 +1,11 @@
+{
+  "change_id": "CR-003",
+  "gate": "review",
+  "decision": "APPROVED",
+  "reason": "Verified 09-fix-report.md, 10-reverification.txt (118 passed, 0 xfailed, ruff PASS), 11-rereview.md (ALL_MUST_FIX_RESOLVED), and security PASS",
+  "recorded_at": "2026-12-03T18:15:53.028150+00:00",
+  "recorded_by": "Human Reviewer",
+  "findings": [],
+  "accepted_must_fix_ids": [],
+  "markdown_report": "08-human-review-decisions.md"
+}
