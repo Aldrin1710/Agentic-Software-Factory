@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -111,6 +112,16 @@ async def run_independent_review(
     run_dir = get_run_dir(normalized, runs_dir=runs_dir)
     cr_path = run_dir / "00-change-request.md"
     cr_text = cr_path.read_text(encoding="utf-8") if cr_path.is_file() else ""
+    req_decision_path = run_dir / "human-requirements-decision.json"
+    if req_decision_path.is_file():
+        req_payload = json.loads(req_decision_path.read_text(encoding="utf-8"))
+        cr_text = (
+            f"{cr_text.rstrip()}\n\n"
+            f"Product Owner Requirements Clarification ({req_decision_path.name}):\n"
+            f"- Decision: {req_payload.get('decision', 'UNKNOWN')}\n"
+            f"- Recorded By: {req_payload.get('recorded_by', 'Product Owner')}\n"
+            f"- Clarified Policy / Reason: {req_payload.get('reason', '')}"
+        )
     verification_text = verification_path.read_text(encoding="utf-8")
     repo_context = _load_repo_context(REVIEW_CONTEXT_DOCS)
 

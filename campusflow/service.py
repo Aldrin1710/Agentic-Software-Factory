@@ -16,12 +16,18 @@ class CampusFlowService:
         self,
         repository: SQLiteCampusFlowRepository,
         admin_ids: set[str] | list[str] | None = None,
+        priority_user_ids: set[str] | list[str] | None = None,
     ) -> None:
         self.repository = repository
         self.admin_ids = (
             set(admin_ids)
             if admin_ids is not None
             else {"admin", "admin-user", "admin-guy"}
+        )
+        self.priority_user_ids = (
+            set(priority_user_ids)
+            if priority_user_ids is not None
+            else set()
         )
 
     def is_admin(self, user_id: str) -> bool:
@@ -112,7 +118,7 @@ class CampusFlowService:
         self.repository.remove_registration(event_id, user_id)
 
         if was_active:
-            self.repository.promote_first_waitlisted(event_id)
+            self.repository.promote_priority_waitlisted(event_id, self.priority_user_ids)
 
     def export_event_registrations_csv(
         self, event_id: int, caller_id: str

@@ -1,0 +1,8 @@
+{
+  "change_id": "CR-005",
+  "gate": "plan",
+  "decision": "APPROVED",
+  "reason": "Plan approved: aligns with Product Owner deterministic priority policy, API -> Service -> Repository (NFR-01), and server-side authority (NFR-03)",
+  "recorded_at": "2026-12-03T21:59:40.031108+00:00",
+  "recorded_by": "Tech Lead"
+}

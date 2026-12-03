@@ -115,19 +115,49 @@ class SQLiteCampusFlowRepository:
 
     def promote_first_waitlisted(self, event_id: int) -> Registration | None:
         row = self.connection.execute(
-            "SELECT id, event_id, user_id FROM registrations "
-            "WHERE event_id = ? AND status = 'WAITLISTED' ORDER BY id ASC LIMIT 1",
+            "SELECT event_id, user_id FROM registrations "
+            "WHERE event_id = ? AND status = 'WAITLISTED' "
+            "ORDER BY id ASC LIMIT 1",
             (event_id,),
         ).fetchone()
         if row is None:
             return None
-        reg_id = row["id"]
         self.connection.execute(
-            "UPDATE registrations SET status = 'ACTIVE' WHERE id = ?",
-            (reg_id,),
+            "UPDATE registrations SET status = 'ACTIVE' "
+            "WHERE event_id = ? AND user_id = ?",
+            (event_id, row["user_id"]),
         )
         self.connection.commit()
         return Registration(row["event_id"], row["user_id"], "ACTIVE")
+
+    def promote_priority_waitlisted(
+        self, event_id: int, priority_user_ids: set[str]
+    ) -> Registration | None:
+        if not priority_user_ids:
+            return self.promote_first_waitlisted(event_id)
+
+        placeholders = ",".join(["?"] * len(priority_user_ids))
+        query = (
+            "SELECT event_id, user_id FROM registrations "
+            f"WHERE event_id = ? AND status = 'WAITLISTED' "
+            f"AND user_id IN ({placeholders}) "
+            "ORDER BY id ASC LIMIT 1"
+        )
+        params = [event_id, *list(priority_user_ids)]
+        row = self.connection.execute(query, params).fetchone()
+
+        if row is not None:
+            self.connection.execute(
+                "UPDATE registrations SET status = 'ACTIVE' "
+                "WHERE event_id = ? AND user_id = ?",
+                (event_id, row["user_id"]),
+            )
+            self.connection.commit()
+            return Registration(
+                row["event_id"], row["user_id"], "ACTIVE"
+            )
+
+        return self.promote_first_waitlisted(event_id)
 
     def list_active_registrations(self, event_id: int) -> list[Registration]:
         rows = self.connection.execute(
