@@ -100,10 +100,11 @@ def select_coder_context_files(
     plan_text: str, *, repo_root: Path = REPO_ROOT
 ) -> tuple[str, ...]:
     """Extract referenced campusflow/*.py and tests/product/*.py paths from 02-plan.md."""
+    normalized_text = plan_text.replace("\\", "/")
     pattern = re.compile(r"\b((?:campusflow|tests/product)/[A-Za-z0-9_./-]+\.py)\b")
     selected: list[str] = []
     seen: set[str] = set()
-    for rel in pattern.findall(plan_text):
+    for rel in pattern.findall(normalized_text):
         normalized_rel = rel.replace("\\", "/")
         if normalized_rel in seen:
             continue
@@ -143,9 +144,18 @@ def parse_intake_recommendation(report: str) -> str:
 
 
 def _is_rate_limit_error(exc: BaseException) -> bool:
-    """Detect Gemini API rate-limit / quota exhaustion errors eligible for backoff retry."""
+    """Detect Gemini API rate-limit / temporary unavailability errors eligible for backoff retry."""
     message = f"{type(exc).__name__}: {exc}".lower()
-    markers = ("429", "resource_exhausted", "rate limit", "too many requests", "quota")
+    markers = (
+        "429",
+        "resource_exhausted",
+        "rate limit",
+        "too many requests",
+        "quota",
+        "503",
+        "unavailable",
+        "high demand",
+    )
     return any(marker in message for marker in markers)
 
 
@@ -165,16 +175,32 @@ async def _run_adk_agent_once(
     message = types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
 
     chunks: list[str] = []
+    final_chunks: list[str] = []
     async for event in runner.run_async(
         user_id=user_id,
         session_id=session.id,
         new_message=message,
     ):
-        if event.content and event.content.parts:
-            for part in event.content.parts:
-                text = getattr(part, "text", None)
-                if text:
-                    chunks.append(text)
+        if not (event.content and event.content.parts):
+            continue
+        has_function_call = any(
+            getattr(part, "function_call", None) is not None for part in event.content.parts
+        )
+        event_texts = [
+            part.text
+            for part in event.content.parts
+            if getattr(part, "text", None) and not getattr(part, "thought", False)
+        ]
+        if not event_texts:
+            continue
+        if not has_function_call:
+            chunks.extend(event_texts)
+        is_final = getattr(event, "is_final_response", None)
+        if callable(is_final) and is_final():
+            final_chunks = event_texts
+
+    if final_chunks:
+        return "\n".join(final_chunks).strip()
 
     updated = await runner.session_service.get_session(
         app_name=app_name,
@@ -322,9 +348,9 @@ async def run_adk_agent(
                         runs_dir=effective_runs_dir,
                     )
                 raise RateLimitExhaustedError(
-                    f"Gemini API rate limit (429) exhausted during {effective_stage} after "
-                    f"{max_attempts} attempt(s). State preserved safely; resume with: "
-                    f"{effective_resume_cmd}"
+                    f"Gemini API rate limit / temporary unavailability (429/503) exhausted during "
+                    f"{effective_stage} after {max_attempts} attempt(s). State preserved safely; "
+                    f"resume with: {effective_resume_cmd}"
                 ) from exc
             retries_done += 1
             delay = _extract_retry_delay(exc, base_delay * (2**attempt))
@@ -437,7 +463,9 @@ async def run_planner(
         f"Create a scoped implementation plan for Change Request {normalized} using the "
         f"intake report and repository docs below. Do not write code. "
         f"Only call read_repo_file if you need to inspect a specific Python file in "
-        f"campusflow/ or tests/.\n\n"
+        f"campusflow/ or tests/. "
+        f"Output ONLY the final structured Markdown plan with no scratchpad narration or "
+        f"meta-commentary.\n\n"
         f"Change Request ({normalized}):\n{cr_text}"
         f"{req_decision_section}\n\n"
         f"Repository Context:\n{planner_context}"
@@ -560,14 +588,17 @@ async def run_coder(
         runs_dir=runs_dir,
     )
 
-    selected_context_files = select_coder_context_files(plan_text)
+    selected_context_files = select_coder_context_files(plan_text + "\n" + recovery_section)
     coder_context = _load_repo_context(selected_context_files)
     coder_prompt = (
         f"Implement the human-approved plan for {normalized}. "
         f"Use bounded tools only under campusflow/ and tests/product/. "
         f"Never modify docs/REQUIREMENTS.md or docs/SPEC.md and never weaken tests. "
-        f"The current product and test files are already provided below; do NOT call "
-        f"`list_repo_files` or `read_repo_file` for files already shown here.\n\n"
+        f"Never create temporary, placeholder, stub, or notes files outside the approved plan. "
+        f"The selected product and test files are already provided below; do NOT call "
+        f"`list_repo_files` or `read_repo_file` for files already shown here, "
+        f"but if you need to edit a file under campusflow/ or tests/product/ that is NOT shown "
+        f"below, read it first with `read_repo_file` before editing.\n\n"
         f"Human plan approval: {decision.get('decision')} by {decision.get('recorded_by')} "
         f"({decision.get('reason')})\n\n"
         f"Change Request:\n{cr_text}\n\n"

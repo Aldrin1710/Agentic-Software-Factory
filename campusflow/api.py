@@ -1,10 +1,11 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .errors import (
     CampusFlowError,
     EventNotFoundError,
     RegistrationNotFoundError,
+    UnauthorizedError,
 )
 from .repository import SQLiteCampusFlowRepository
 from .service import CampusFlowService
@@ -20,6 +21,11 @@ class EventCreate(BaseModel):
     owner_id: str
 
 
+class EventUpdate(BaseModel):
+    title: str | None = None
+    capacity: int | None = Field(default=None, gt=0)
+
+
 class RegistrationCreate(BaseModel):
     user_id: str
 
@@ -32,6 +38,27 @@ def list_events():
 @app.post("/events", status_code=201)
 def create_event(payload: EventCreate):
     return service.create_event(payload.title, payload.capacity, payload.owner_id)
+
+
+@app.patch("/events/{event_id}")
+def modify_event(
+    event_id: int,
+    payload: EventUpdate,
+    x_user_id: str = Header(..., alias="X-User-ID"),
+):
+    try:
+        return service.modify_event(
+            event_id=event_id,
+            caller_id=x_user_id,
+            title=payload.title,
+            capacity=payload.capacity,
+        )
+    except EventNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except UnauthorizedError as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except CampusFlowError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/events/{event_id}/registrations", status_code=201)

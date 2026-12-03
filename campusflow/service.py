@@ -2,13 +2,26 @@ from .errors import (
     EventNotFoundError,
     InvalidEventError,
     RegistrationNotFoundError,
+    UnauthorizedError,
 )
 from .repository import SQLiteCampusFlowRepository
 
 
 class CampusFlowService:
-    def __init__(self, repository: SQLiteCampusFlowRepository) -> None:
+    def __init__(
+        self,
+        repository: SQLiteCampusFlowRepository,
+        admin_ids: set[str] | list[str] | None = None,
+    ) -> None:
         self.repository = repository
+        self.admin_ids = (
+            set(admin_ids)
+            if admin_ids is not None
+            else {"admin", "admin-user", "admin-guy"}
+        )
+
+    def is_admin(self, user_id: str) -> bool:
+        return user_id in self.admin_ids
 
     def create_event(self, title: str, capacity: int, owner_id: str):
         if not title.strip():
@@ -21,6 +34,37 @@ class CampusFlowService:
 
     def list_events(self):
         return self.repository.list_events()
+
+    def modify_event(
+        self,
+        event_id: int,
+        caller_id: str,
+        title: str | None = None,
+        capacity: int | None = None,
+    ):
+        event = self.repository.get_event(event_id)
+        if event is None:
+            raise EventNotFoundError(f"event {event_id} not found")
+
+        is_admin_user = self.is_admin(caller_id)
+        if not is_admin_user and event.owner_id != caller_id:
+            raise UnauthorizedError(
+                f"user {caller_id!r} is not authorized to modify event {event_id}"
+            )
+
+        new_title = event.title if title is None else title
+        if not new_title.strip():
+            raise InvalidEventError("title is required")
+
+        new_capacity = event.capacity if capacity is None else capacity
+        if new_capacity <= 0:
+            raise InvalidEventError("capacity must be greater than zero")
+
+        return self.repository.update_event(
+            event_id,
+            new_title.strip(),
+            new_capacity,
+        )
 
     def register(self, event_id: int, user_id: str):
         event = self.repository.get_event(event_id)
