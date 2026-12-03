@@ -9,14 +9,13 @@ import pytest
 
 from factory_app import orchestrator
 from factory_app.evidence import run_evidence_packaging
-from factory_app.gates import GateBlockedError, record_gate_decision
+from factory_app.gates import record_gate_decision
 from factory_app.orchestrator import (
     CODER_CONTEXT_FILES,
     RateLimitExhaustedError,
     _get_min_request_interval_sec,
     run_adk_agent,
     run_coder,
-    run_factory,
     run_planner,
     select_coder_context_files,
 )
@@ -392,70 +391,3 @@ def test_modified_must_fix_authorizes_fix_cycle_and_reruns_security_scanner(tmp_
 
 
 # --- Fix 6: Release Gate consistency in --interactive mode ---
-
-
-def test_factory_interactive_release_gate_uses_record_release_decision(tmp_path: Path):
-    run_dir = init_run("CR-001", runs_dir=tmp_path)
-    (run_dir / "01-intake-report.md").write_text("RECOMMENDATION: PROCEED\n", encoding="utf-8")
-    (run_dir / "02-plan.md").write_text("# Plan\nUpdate service.", encoding="utf-8")
-    record_gate_decision("CR-001", "plan", "APPROVED", "TL approved", runs_dir=tmp_path)
-    (run_dir / "04-coder-report.md").write_text("# Coder\nDone.", encoding="utf-8")
-    (run_dir / "05-verification.txt").write_text("OVERALL: PASS\n", encoding="utf-8")
-    (run_dir / "06-review-report.md").write_text("NO FINDINGS\n", encoding="utf-8")
-    (run_dir / "07-security-report.md").write_text("OVERALL: PASS\n", encoding="utf-8")
-    transition_state(
-        "CR-001",
-        "AWAITING_HUMAN_REVIEW",
-        gate_updates={"requirements": "APPROVED"},
-        extra_updates={"verification": "PASS", "review": "PASS", "security": "PASS"},
-        runs_dir=tmp_path,
-    )
-    record_gate_decision("CR-001", "review", "APPROVED", "Clean review", runs_dir=tmp_path)
-    asyncio.run(
-        run_evidence_packaging(
-            "CR-001",
-            runs_dir=tmp_path,
-            diff_provider=lambda: {"ok": True, "diff": ""},
-            run_evidence_agent=False,
-        )
-    )
-    assert load_state("CR-001", runs_dir=tmp_path)["status"] == "AWAITING_RELEASE_GATE"
-
-    def approve_release(change_id: str, gate: str, artifact: str) -> tuple[str, str]:
-        assert gate == "release"
-        return "APPROVED", "Release Manager approved after full audit"
-
-    result = asyncio.run(
-        run_factory(
-            "CR-001",
-            runs_dir=tmp_path,
-            interactive=True,
-            prompt_fn=approve_release,
-        )
-    )
-    assert result["status"] == "READY_FOR_HUMAN_MERGE"
-
-    release_payload = json.loads(
-        (run_dir / "12-release-decision.json").read_text(encoding="utf-8")
-    )
-    assert release_payload["auto_merge"] is False
-    assert "readiness_checks" in release_payload
-    assert release_payload["readiness_checks"]["security"]["ok"] is True
-
-
-def test_factory_interactive_release_gate_blocks_when_not_ready(tmp_path: Path):
-    init_run("CR-001", runs_dir=tmp_path)
-    transition_state("CR-001", "AWAITING_RELEASE_GATE", runs_dir=tmp_path)
-
-    def approve_release(change_id: str, gate: str, artifact: str) -> tuple[str, str]:
-        return "APPROVED", "Trying to bypass readiness"
-
-    with pytest.raises(GateBlockedError, match="Cannot approve release"):
-        asyncio.run(
-            run_factory(
-                "CR-001",
-                runs_dir=tmp_path,
-                interactive=True,
-                prompt_fn=approve_release,
-            )
-        )

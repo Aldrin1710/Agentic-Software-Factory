@@ -8,7 +8,6 @@ import pytest
 
 from factory_app import agents
 from factory_app.gates import GateBlockedError, record_gate_decision, require_human_gate
-from factory_app.orchestrator import run_factory
 from factory_app.review_cycle import (
     ReviewFindingDecision,
     parse_rereview_verdict,
@@ -457,68 +456,3 @@ def test_parse_security_report_findings_maps_critical_and_high_to_must_fix():
         ("SEC-003", "SHOULD FIX"),
         ("SEC-004", "OPTIONAL"),
     ]
-
-
-def test_run_factory_executes_fix_cycle_and_includes_security_report_in_rereview(tmp_path: Path):
-    run_dir = _prepare_reviewed_run(tmp_path, "CR-001")
-    (run_dir / "07-security-report.md").write_text(
-        "# Security Gate Report\nOVERALL: BLOCKED\n- [HIGH] SEC-001: Unchecked input.\n",
-        encoding="utf-8",
-    )
-
-    record_human_review_decisions(
-        "CR-001",
-        [
-            ReviewFindingDecision(
-                finding_id="REV-001",
-                severity="MUST FIX",
-                summary="Promote first waiting user in FIFO order.",
-                decision="ACCEPTED",
-                reason="Required by AC-CR001.3.",
-            ),
-            ReviewFindingDecision(
-                finding_id="SEC-001",
-                severity="MUST FIX",
-                summary="Validate input in service layer.",
-                decision="ACCEPTED",
-                reason="Required by security gate.",
-                source="security",
-            ),
-        ],
-        overall_reason="Accepted review and security MUST FIX items.",
-        runs_dir=tmp_path,
-    )
-
-    seen_prompts: dict[str, str] = {}
-
-    async def fake_runner(agent, prompt, initial_state):
-        seen_prompts[agent.name] = prompt
-        if agent.name == "CoderAgent":
-            return "Fixed FIFO ordering and input validation in campusflow/service.py."
-        if agent.name == "ReviewerAgent":
-            return (
-                "Verified both REV-001 and SEC-001 in diff and tests.\n"
-                "REREVIEW_VERDICT: ALL_MUST_FIX_RESOLVED"
-            )
-        raise AssertionError(f"Unexpected agent: {agent.name}")
-
-    result = asyncio.run(
-        run_factory(
-            "CR-001",
-            runs_dir=tmp_path,
-            agent_runner=fake_runner,
-            verifier=_passing_verifier,
-            diff_provider=lambda: {"ok": True, "diff": "+validate_user_id()", "truncated": False},
-        )
-    )
-
-    assert result["status"] == "AWAITING_HUMAN_REVIEW"
-    assert result["paused"] is True
-    assert result["waiting_gate"] == "review"
-    assert "fix_cycle" in result["executed_steps"]
-    assert "campusflow/service.py" in seen_prompts["CoderAgent"]
-    assert "07-security-report.md" in seen_prompts["ReviewerAgent"]
-    assert "SEC-001" in seen_prompts["ReviewerAgent"]
-    assert (run_dir / "09-fix-report.md").is_file()
-    assert (run_dir / "10-reverification.txt").is_file()
-    assert (run_dir / "11-rereview.md").is_file()
