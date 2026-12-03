@@ -1,0 +1,175 @@
+{
+  "change_id": "CR-001",
+  "created_at": "2026-12-03T04:54:24.968081+00:00",
+  "status": "READY_FOR_HUMAN_MERGE",
+  "human_gates": {
+    "requirements": "APPROVED",
+    "plan": "APPROVED",
+    "review": "APPROVED",
+    "release": "APPROVED"
+  },
+  "verification": "PASS",
+  "review": "PASS",
+  "security": "PASS",
+  "iterations": 1,
+  "history": [
+    {
+      "timestamp": "2026-12-03T04:55:02.151808+00:00",
+      "from_status": "INTAKE_PENDING",
+      "to_status": "PLANNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T04:57:06.714270+00:00",
+      "from_status": "PLANNING",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:07:24.399431+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "IMPLEMENTING",
+      "actor": "Aldrin Enrique Novelo G\u00f3ngora (Tech Lead)",
+      "note": "Human gate 'plan' -> APPROVED: Plan alineado a API -> Service -> Repository y ACs de CR-001"
+    },
+    {
+      "timestamp": "2026-12-03T05:13:28.468508+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Starting CoderAgent implementation."
+    },
+    {
+      "timestamp": "2026-12-03T05:13:45.144375+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:16:03.800185+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:16:25.328767+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:33:07.835542+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 1)."
+    },
+    {
+      "timestamp": "2026-12-03T05:33:17.594772+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:33:35.503347+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:34:05.230009+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "INDEPENDENT_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:36:33.645247+00:00",
+      "from_status": "INDEPENDENT_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:37:54.393154+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:52:45.682303+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:57:49.873925+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:59:56.631201+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Erick Ricardo Vega Nolasco (Human Reviewer)",
+      "note": "Human gate 'review' -> APPROVED: Sin hallazgos MUST FIX pendientes"
+    },
+    {
+      "timestamp": "2026-12-03T06:00:37.348636+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T06:11:02.605427+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T06:12:13.614165+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Erick Ricardo Vega Nolasco (Human Reviewer)",
+      "note": "Human gate 'review' -> APPROVED: Review y Security en PASS sin hallazgos MUST FIX"
+    },
+    {
+      "timestamp": "2026-12-03T06:12:39.988501+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_RELEASE_GATE",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T06:15:31.359730+00:00",
+      "from_status": "AWAITING_RELEASE_GATE",
+      "to_status": "READY_FOR_HUMAN_MERGE",
+      "actor": "Aldrin Enrique Novelo G\u00f3ngora (Release Manager)",
+      "note": "Human gate 'release' -> APPROVED: Todos los gates, verificacion, seguridad y trazabilidad completos"
+    }
+  ],
+  "metrics": {
+    "rate_limit_retries": 0,
+    "verification_runs": 2,
+    "verification_passes": 1,
+    "verification_failures": 1,
+    "review_runs": 1,
+    "security_runs": 4,
+    "fix_cycles": 0
+  },
+  "updated_at": "2026-12-03T06:15:31.359730+00:00",
+  "evidence": "READY"
+}

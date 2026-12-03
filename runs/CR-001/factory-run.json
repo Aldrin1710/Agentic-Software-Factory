@@ -1,0 +1,499 @@
+{
+  "schema_version": "1.0",
+  "change_id": "CR-001",
+  "generated_at": "2026-12-03T06:30:07.158467+00:00",
+  "mode": "deterministic-only",
+  "source_status": "READY_FOR_HUMAN_MERGE",
+  "factory_status": "READY_FOR_HUMAN_MERGE",
+  "release_readiness": "READY",
+  "blocking_reasons": [],
+  "iterations": 1,
+  "timestamps": {
+    "run_created_at": "2026-12-03T04:54:24.968081+00:00",
+    "run_updated_at": "2026-12-03T06:15:31.359730+00:00",
+    "evidence_generated_at": "2026-12-03T06:30:07.158467+00:00"
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-03T04:55:02.151808+00:00",
+      "from_status": "INTAKE_PENDING",
+      "to_status": "PLANNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T04:57:06.714270+00:00",
+      "from_status": "PLANNING",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:07:24.399431+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "IMPLEMENTING",
+      "actor": "Aldrin Enrique Novelo G\u00f3ngora (Tech Lead)",
+      "note": "Human gate 'plan' -> APPROVED: Plan alineado a API -> Service -> Repository y ACs de CR-001"
+    },
+    {
+      "timestamp": "2026-12-03T05:13:28.468508+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Starting CoderAgent implementation."
+    },
+    {
+      "timestamp": "2026-12-03T05:13:45.144375+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:16:03.800185+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:16:25.328767+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:33:07.835542+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 1)."
+    },
+    {
+      "timestamp": "2026-12-03T05:33:17.594772+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:33:35.503347+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:34:05.230009+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "INDEPENDENT_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:36:33.645247+00:00",
+      "from_status": "INDEPENDENT_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:37:54.393154+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:52:45.682303+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:57:49.873925+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T05:59:56.631201+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Erick Ricardo Vega Nolasco (Human Reviewer)",
+      "note": "Human gate 'review' -> APPROVED: Sin hallazgos MUST FIX pendientes"
+    },
+    {
+      "timestamp": "2026-12-03T06:00:37.348636+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T06:11:02.605427+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T06:12:13.614165+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Erick Ricardo Vega Nolasco (Human Reviewer)",
+      "note": "Human gate 'review' -> APPROVED: Review y Security en PASS sin hallazgos MUST FIX"
+    },
+    {
+      "timestamp": "2026-12-03T06:12:39.988501+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_RELEASE_GATE",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T06:15:31.359730+00:00",
+      "from_status": "AWAITING_RELEASE_GATE",
+      "to_status": "READY_FOR_HUMAN_MERGE",
+      "actor": "Aldrin Enrique Novelo G\u00f3ngora (Release Manager)",
+      "note": "Human gate 'release' -> APPROVED: Todos los gates, verificacion, seguridad y trazabilidad completos"
+    }
+  ],
+  "metrics": {
+    "rate_limit_retries": 0,
+    "verification_runs": 2,
+    "verification_passes": 1,
+    "verification_failures": 1,
+    "review_runs": 1,
+    "security_runs": 4,
+    "fix_cycles": 0
+  },
+  "artifacts": {
+    "inventory": {
+      "factory-state.json": {
+        "present": true,
+        "required": true,
+        "file": "factory-state.json",
+        "size_bytes": 5502
+      },
+      "00-change-request.md": {
+        "present": true,
+        "required": true,
+        "file": "00-change-request.md",
+        "size_bytes": 570
+      },
+      "01-intake-report.md": {
+        "present": true,
+        "required": true,
+        "file": "01-intake-report.md",
+        "size_bytes": 2173
+      },
+      "human-requirements-decision.json": {
+        "present": false,
+        "required": false,
+        "file": null,
+        "size_bytes": null
+      },
+      "02-plan.md": {
+        "present": true,
+        "required": true,
+        "file": "02-plan.md",
+        "size_bytes": 4192
+      },
+      "03-human-plan-decision.json": {
+        "present": true,
+        "required": true,
+        "file": "03-human-plan-decision.json",
+        "size_bytes": 274
+      },
+      "04-coder-report.md": {
+        "present": true,
+        "required": true,
+        "file": "04-coder-report.md",
+        "size_bytes": 318
+      },
+      "05-verification.txt": {
+        "present": true,
+        "required": true,
+        "file": "05-verification.txt",
+        "size_bytes": 3567
+      },
+      "06-review-report.md": {
+        "present": true,
+        "required": true,
+        "file": "06-review-report.md",
+        "size_bytes": 3884
+      },
+      "07-security-report.md": {
+        "present": true,
+        "required": true,
+        "file": "07-security-report.md",
+        "size_bytes": 6831
+      },
+      "08-human-review-decisions.json": {
+        "present": true,
+        "required": true,
+        "file": "08-human-review-decisions.json",
+        "size_bytes": 366
+      },
+      "08-human-review-decisions.md": {
+        "present": true,
+        "required": true,
+        "file": "08-human-review-decisions.md",
+        "size_bytes": 492
+      },
+      "09-fix-report.md": {
+        "present": false,
+        "required": false,
+        "file": null,
+        "size_bytes": null
+      },
+      "10-reverification.txt": {
+        "present": false,
+        "required": false,
+        "file": null,
+        "size_bytes": null
+      },
+      "11-rereview.md": {
+        "present": false,
+        "required": false,
+        "file": null,
+        "size_bytes": null
+      },
+      "12-release-decision.json": {
+        "present": true,
+        "required": false,
+        "file": "12-release-decision.json",
+        "size_bytes": 1009
+      }
+    },
+    "present": [
+      "factory-state.json",
+      "00-change-request.md",
+      "01-intake-report.md",
+      "02-plan.md",
+      "03-human-plan-decision.json",
+      "04-coder-report.md",
+      "05-verification.txt",
+      "06-review-report.md",
+      "07-security-report.md",
+      "08-human-review-decisions.json",
+      "08-human-review-decisions.md",
+      "12-release-decision.json"
+    ],
+    "missing": [
+      "human-requirements-decision.json",
+      "09-fix-report.md",
+      "10-reverification.txt",
+      "11-rereview.md"
+    ],
+    "missing_required": []
+  },
+  "verification": {
+    "state_verdict": "PASS",
+    "effective_overall": "PASS",
+    "effective_source": "05-verification.txt",
+    "initial": {
+      "present": true,
+      "file": "05-verification.txt",
+      "overall": "PASS",
+      "timestamp_utc": "2026-12-03T05:33:57.978914+00:00",
+      "checks": [
+        {
+          "index": 1,
+          "command": "D:\\repos\\Proyecto IA\\campusflow_agentic_factory_student\\.venv\\Scripts\\python.exe -m pytest -q",
+          "status": "PASS",
+          "exit_code": 0
+        },
+        {
+          "index": 2,
+          "command": "D:\\repos\\Proyecto IA\\campusflow_agentic_factory_student\\.venv\\Scripts\\python.exe -m ruff check campusflow tests factory_app scripts",
+          "status": "PASS",
+          "exit_code": 0
+        }
+      ],
+      "pytest_summary": "105 passed, 1 xfailed, 2 warnings in 19.32s",
+      "ruff_passed": true,
+      "has_test_analyst_report": true
+    },
+    "reverification": {
+      "present": false,
+      "file": "10-reverification.txt",
+      "overall": "NOT_RUN",
+      "timestamp_utc": null,
+      "checks": [],
+      "pytest_summary": null,
+      "ruff_passed": null,
+      "has_test_analyst_report": false
+    }
+  },
+  "review": {
+    "state_verdict": "PASS",
+    "initial_report": {
+      "present": true,
+      "file": "06-review-report.md",
+      "findings": {
+        "must_fix": 0,
+        "should_fix": 4,
+        "optional": 2,
+        "total": 6,
+        "has_must_fix": false
+      }
+    },
+    "human_triage": {
+      "present": true,
+      "file": "08-human-review-decisions.json",
+      "markdown_present": true,
+      "gate_decision": "APPROVED",
+      "accepted_must_fix_ids": [],
+      "triaged_count": 0,
+      "decision_counts": {
+        "ACCEPTED": 0,
+        "DEFERRED": 0,
+        "REJECTED": 0
+      },
+      "requires_markdown": true,
+      "error": null
+    },
+    "rereview": {
+      "present": false,
+      "file": "11-rereview.md",
+      "verdict": "NOT_RUN",
+      "findings": null
+    }
+  },
+  "security": {
+    "state_verdict": "PASS",
+    "present": true,
+    "file": "07-security-report.md",
+    "overall": "PASS",
+    "blocks_flow": false,
+    "timestamp_utc": "2026-12-03T06:11:02.601962+00:00",
+    "missing_scanners": [],
+    "severity_counts": {
+      "CRITICAL": 0,
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "INFO": 0
+    },
+    "scanners": {
+      "semgrep": {
+        "category": "SAST",
+        "status": "PASS",
+        "available": true,
+        "returncode": 0,
+        "blocks_flow": false,
+        "severity_counts": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 0,
+          "LOW": 0,
+          "INFO": 0
+        }
+      },
+      "pip-audit": {
+        "category": "SCA",
+        "status": "PASS",
+        "available": true,
+        "returncode": 0,
+        "blocks_flow": false,
+        "severity_counts": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 0,
+          "LOW": 0,
+          "INFO": 0
+        }
+      },
+      "gitleaks": {
+        "category": "SECRET_SCAN",
+        "status": "PASS",
+        "available": true,
+        "returncode": 0,
+        "blocks_flow": false,
+        "severity_counts": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 0,
+          "LOW": 0,
+          "INFO": 0
+        }
+      }
+    },
+    "agent_review_executed": true,
+    "agent_findings": null
+  },
+  "human_gates": {
+    "requirements": {
+      "state_status": "APPROVED",
+      "evidence_file": null,
+      "recorded_decision": null,
+      "recorded_by": null,
+      "recorded_at": null,
+      "reason": null,
+      "verified": true,
+      "note": "IntakeAgent recommended PROCEED (no ambiguity; PO clarification file not required)."
+    },
+    "plan": {
+      "state_status": "APPROVED",
+      "evidence_file": "03-human-plan-decision.json",
+      "recorded_decision": "APPROVED",
+      "recorded_by": "Aldrin Enrique Novelo G\u00f3ngora (Tech Lead)",
+      "recorded_at": "2026-12-03T05:07:24.401119+00:00",
+      "reason": "Plan alineado a API -> Service -> Repository y ACs de CR-001",
+      "verified": true,
+      "note": null
+    },
+    "review": {
+      "state_status": "APPROVED",
+      "evidence_file": "08-human-review-decisions.json",
+      "recorded_decision": "APPROVED",
+      "recorded_by": "Erick Ricardo Vega Nolasco (Human Reviewer)",
+      "recorded_at": "2026-12-03T06:12:13.616132+00:00",
+      "reason": "Review y Security en PASS sin hallazgos MUST FIX",
+      "verified": true,
+      "note": null
+    },
+    "release": {
+      "state_status": "APPROVED",
+      "evidence_file": "12-release-decision.json",
+      "recorded_decision": "APPROVED",
+      "recorded_by": "Aldrin Enrique Novelo G\u00f3ngora (Release Manager)",
+      "recorded_at": "2026-12-03T06:15:31.361214+00:00",
+      "reason": "Todos los gates, verificacion, seguridad y trazabilidad completos",
+      "verified": true,
+      "note": null
+    }
+  },
+  "code_and_tests": {
+    "git_diff_available": true,
+    "code_files": [
+      "campusflow/api.py",
+      "campusflow/domain.py",
+      "campusflow/repository.py",
+      "campusflow/service.py"
+    ],
+    "test_files": [
+      "tests/product/test_service.py"
+    ],
+    "report_cited_code_files": [
+      "campusflow/api.py",
+      "campusflow/domain.py",
+      "campusflow/errors.py",
+      "campusflow/repository.py",
+      "campusflow/service.py"
+    ],
+    "report_cited_test_files": [
+      "tests/product/test_service.py"
+    ]
+  },
+  "evidence_agent": {
+    "executed": false,
+    "advisory_recommendation": "SKIPPED",
+    "summary_section": "traceability.md#evidenceagent-advisory-summary"
+  }
+}

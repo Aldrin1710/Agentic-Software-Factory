@@ -1,0 +1,11 @@
+{
+  "change_id": "CR-001",
+  "gate": "review",
+  "decision": "APPROVED",
+  "reason": "Review y Security en PASS sin hallazgos MUST FIX",
+  "recorded_at": "2026-12-03T06:12:13.616132+00:00",
+  "recorded_by": "Erick Ricardo Vega Nolasco (Human Reviewer)",
+  "findings": [],
+  "accepted_must_fix_ids": [],
+  "markdown_report": "08-human-review-decisions.md"
+}

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,9 +28,11 @@ from .verification import (
 )
 
 VALID_SEVERITIES = {"MUST FIX", "SHOULD FIX", "OPTIONAL"}
-VALID_FINDING_DECISIONS = {"ACCEPTED", "DEFERRED", "REJECTED"}
+VALID_FINDING_DECISIONS = {"ACCEPTED", "MODIFIED", "DEFERRED", "REJECTED"}
+ACTIONABLE_FINDING_DECISIONS = {"ACCEPTED", "MODIFIED"}
 VALID_SOURCES = {"reviewer", "security"}
 DEFAULT_MAX_FIX_ITERATIONS = 3
+SecurityScannerFn = Callable[[], dict[str, Any]]
 REREVIEW_CONTEXT_DOCS = (
     "docs/REQUIREMENTS.md",
     "docs/SPEC.md",
@@ -206,7 +208,9 @@ def render_human_review_decisions_md(
 ) -> str:
     """Render auditable Markdown report for 08-human-review-decisions.md."""
     accepted_must_fix = [
-        d for d in decisions if d.severity == "MUST FIX" and d.decision == "ACCEPTED"
+        d
+        for d in decisions
+        if d.severity == "MUST FIX" and d.decision in ACTIONABLE_FINDING_DECISIONS
     ]
 
     lines = [
@@ -277,7 +281,7 @@ def record_human_review_decisions(
     accepted_must_fix = [
         item
         for item in normalized_decisions
-        if item.severity == "MUST FIX" and item.decision == "ACCEPTED"
+        if item.severity == "MUST FIX" and item.decision in ACTIONABLE_FINDING_DECISIONS
     ]
 
     if accepted_must_fix:
@@ -356,7 +360,8 @@ def require_fix_authorized(change_id: str, *, runs_dir: Path = RUNS_DIR) -> dict
     accepted = [
         item
         for item in payload.get("findings", [])
-        if item.get("severity") == "MUST FIX" and item.get("decision") == "ACCEPTED"
+        if item.get("severity") == "MUST FIX"
+        and item.get("decision") in ACTIONABLE_FINDING_DECISIONS
     ]
     if not accepted:
         raise GateBlockedError(
@@ -460,6 +465,7 @@ async def run_fix_cycle(
     agent_runner: AgentRunnerFn = run_adk_agent,
     verifier: VerifierFn = run_baseline_verification,
     diff_provider: DiffProviderFn = get_git_diff,
+    security_scanner: SecurityScannerFn | None = None,
     max_iterations: int = DEFAULT_MAX_FIX_ITERATIONS,
 ) -> dict[str, Any]:
     """Execute Fix (09) -> Deterministic Re-verification (10) -> Independent Re-review (11)."""
@@ -538,6 +544,43 @@ async def run_fix_cycle(
             "rereview_verdict": None,
         }
 
+    # Step 2b: Optional deterministic security re-scan (updates 07-security-report.md & state)
+    updated_security_verdict: str | None = None
+    if security_scanner is not None:
+        from .security import format_security_report
+
+        scan_summary = security_scanner()
+        blocking_reasons = list(scan_summary.get("blocking_reasons") or [])
+        blocks_flow = bool(scan_summary.get("blocks_flow", False))
+        missing_scanners = list(scan_summary.get("missing_scanners") or [])
+
+        if blocks_flow:
+            updated_security_verdict = "BLOCKED"
+        elif missing_scanners or scan_summary.get("status") == "INCOMPLETE":
+            updated_security_verdict = "INCOMPLETE"
+        else:
+            updated_security_verdict = "PASS"
+
+        empty_agent_findings = {
+            "CRITICAL": 0,
+            "HIGH": 0,
+            "MEDIUM": 0,
+            "LOW": 0,
+            "MUST_FIX": 0,
+            "total": 0,
+            "blocks_flow": False,
+        }
+        security_report = format_security_report(
+            normalized_id,
+            scan_summary,
+            overall_verdict=updated_security_verdict,
+            blocks_flow=blocks_flow,
+            blocking_reasons=blocking_reasons,
+            agent_report=None,
+            agent_findings=empty_agent_findings,
+        )
+        security_report_path.write_text(security_report, encoding="utf-8")
+
     # Step 3: Independent read-only re-review in an isolated session (11-rereview.md)
     _assert_reviewer_is_read_only()
     diff_info = diff_provider()
@@ -565,14 +608,19 @@ async def run_fix_cycle(
 
     verdict = parse_rereview_verdict(rereview_report)
     review_status = "PASS" if verdict == "ALL_MUST_FIX_RESOLVED" else "CHANGES_REQUESTED"
+    final_extra_updates: dict[str, Any] = {
+        "verification": "PASS",
+        "review": review_status,
+        "iterations": next_iteration,
+    }
+    if updated_security_verdict is not None:
+        final_extra_updates["security"] = updated_security_verdict
     final_state = transition_state(
         normalized_id,
         "AWAITING_HUMAN_REVIEW",
-        extra_updates={
-            "verification": "PASS",
-            "review": review_status,
-            "iterations": next_iteration,
-        },
+        extra_updates=final_extra_updates,
+        actor="ReviewerAgent",
+        note=f"Completed fix cycle iteration {next_iteration} (verdict={verdict}).",
         runs_dir=runs_dir,
     )
     return {
@@ -584,4 +632,5 @@ async def run_fix_cycle(
         "reverification_report": str(reverification_path),
         "rereview_report": str(rereview_path),
         "rereview_verdict": verdict,
+        "security": final_state.get("security"),
     }

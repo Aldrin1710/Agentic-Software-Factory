@@ -17,7 +17,7 @@ from .orchestrator import (
 )
 from .review import parse_review_findings
 from .review_cycle import parse_rereview_verdict
-from .state import REPO_ROOT, RUNS_DIR, get_run_dir, load_state, transition_state
+from .state import REPO_ROOT, RUNS_DIR, default_metrics, get_run_dir, load_state, transition_state
 from .tools import (
     SEVERITY_LEVELS,
     edit_product_file,
@@ -405,8 +405,8 @@ def collect_human_gate_evidence(
             elif payload is not None:
                 verified = bool(
                     json_valid
-                    and recorded_decision == "APPROVED"
-                    and state_status == "APPROVED"
+                    and recorded_decision in {"APPROVED", "MODIFIED"}
+                    and state_status == recorded_decision
                 )
             elif state_status == "APPROVED" and intake_recommendation == "PROCEED":
                 verified = True
@@ -453,7 +453,6 @@ def collect_artifact_inventory(
 ) -> dict[str, Any]:
     """Build deterministic inventory of present and missing run artifacts under runs/<CR-ID>/."""
     normalized_id = change_id.strip().upper()
-    iterations = int(state.get("iterations", 0) or 0)
     status = str(state.get("status") or "INTAKE_PENDING")
 
     intake_text = _read_text_if_exists(run_dir / "01-intake-report.md")
@@ -468,8 +467,7 @@ def collect_artifact_inventory(
     )
 
     fix_cycle_triggered = (
-        iterations > 0
-        or status == "FIX_IN_PROGRESS"
+        status == "FIX_IN_PROGRESS"
         or bool(review_info["human_triage"].get("accepted_must_fix_ids"))
         or any(
             (run_dir / name).is_file()
@@ -836,6 +834,13 @@ def build_factory_run_summary(
     evidence_agent_meta: dict[str, Any],
 ) -> dict[str, Any]:
     """Construct the deterministic, auditable runs/<CR-ID>/factory-run.json payload."""
+    raw_metrics = state.get("metrics")
+    merged_metrics = default_metrics()
+    if isinstance(raw_metrics, dict):
+        merged_metrics.update(raw_metrics)
+    raw_history = state.get("history")
+    timeline = list(raw_history) if isinstance(raw_history, list) else []
+
     return {
         "schema_version": SCHEMA_VERSION,
         "change_id": change_id,
@@ -851,6 +856,8 @@ def build_factory_run_summary(
             "run_updated_at": state.get("updated_at"),
             "evidence_generated_at": generated_at,
         },
+        "timeline": timeline,
+        "metrics": merged_metrics,
         "artifacts": {
             "inventory": artifacts["inventory"],
             "present": artifacts["present"],
@@ -1022,6 +1029,25 @@ def render_traceability_markdown(
             lines.append(f"  - {reason}")
     else:
         lines.append("- **Blocking Reasons:** None.")
+
+    lines.extend(["", "## Execution Timeline", ""])
+    timeline = summary.get("timeline") or []
+    if timeline:
+        lines.extend(
+            [
+                "| Timestamp (UTC) | From | To | Actor | Note |",
+                "|---|---|---|---|---|",
+            ]
+        )
+        for entry in timeline:
+            ts = _escape_md_cell(str(entry.get("timestamp") or "N/A"))
+            from_st = _escape_md_cell(str(entry.get("from_status") or "N/A"))
+            to_st = _escape_md_cell(str(entry.get("to_status") or "N/A"))
+            actor = _escape_md_cell(str(entry.get("actor") or "factory"))
+            note = _escape_md_cell(str(entry.get("note") or ""))
+            lines.append(f"| `{ts}` | `{from_st}` | `{to_st}` | {actor} | {note} |")
+    else:
+        lines.append("_No state transitions recorded._")
 
     lines.extend(["", "## EvidenceAgent Advisory Summary", ""])
     if agent_summary is not None:

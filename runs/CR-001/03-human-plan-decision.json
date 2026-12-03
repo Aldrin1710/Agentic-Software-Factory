@@ -1,0 +1,8 @@
+{
+  "change_id": "CR-001",
+  "gate": "plan",
+  "decision": "APPROVED",
+  "reason": "Plan alineado a API -> Service -> Repository y ACs de CR-001",
+  "recorded_at": "2026-12-03T05:07:24.401119+00:00",
+  "recorded_by": "Aldrin Enrique Novelo G\u00f3ngora (Tech Lead)"
+}
