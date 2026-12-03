@@ -1,0 +1,41 @@
+=== DETERMINISTIC VERIFICATION (INITIAL VERIFICATION) ===
+CHANGE_ID: CR-001
+TIMESTAMP_UTC: 2026-12-03T05:33:57.978914+00:00
+OVERALL: PASS
+
+--- CHECK 1: PASS (exit=0) ---
+$ D:\repos\Proyecto IA\campusflow_agentic_factory_student\.venv\Scripts\python.exe -m pytest -q
+STDOUT:
+........................................................................ [ 67%]
+........................x.........                                       [100%]
+============================== warnings summary ===============================
+factory_app\workflows.py:6
+  D:\repos\Proyecto IA\campusflow_agentic_factory_student\factory_app\workflows.py:6: DeprecationWarning: SequentialAgent is deprecated in favor of Workflow and will be removed in a future version. Workflow cannot yet be used as an LlmAgent sub-agent.
+    planning_pipeline = SequentialAgent(
+
+factory_app\workflows.py:12
+  D:\repos\Proyecto IA\campusflow_agentic_factory_student\factory_app\workflows.py:12: DeprecationWarning: ParallelAgent is deprecated in favor of Workflow and will be removed in a future version. Workflow cannot yet be used as an LlmAgent sub-agent.
+    independent_review_pipeline = ParallelAgent(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+105 passed, 1 xfailed, 2 warnings in 19.32s
+
+--- CHECK 2: PASS (exit=0) ---
+$ D:\repos\Proyecto IA\campusflow_agentic_factory_student\.venv\Scripts\python.exe -m ruff check campusflow tests factory_app scripts
+STDOUT:
+All checks passed!
+
+=== TEST ANALYST REPORT (ADVISORY — NOT VERIFICATION) ===
+### Test Analysis Report: Change Request CR-001 (Event Waitlist)
+
+#### 1. Missing Negative, Boundary, or Regression Test Cases
+- **Boundary/Regression Test for Cancellation of Waitlisted Users:** There is no test verifying what happens when a *waitlisted* user cancels (as opposed to an active participant). Does it decrease the waitlist count correctly without incorrectly promoting someone or throwing an unexpected error?
+- **Multiple Promotion Chain Test:** While FIFO and a single promotion are tested, there is no test verifying sequential multiple promotions (e.g., when multiple active participants cancel successively and multiple waitlisted users are promoted one-by-one).
+- **API Endpoint / Controller Test for Waitlists:** The git diff shows modifications to `campusflow/api.py` (removing `CapacityReachedError`), but `tests/product/test_service.py` is the only test file updated. There are no API-level integration/route tests in `tests/product/` (or similar) verifying that HTTP clients receive the correct JSON/status for waitlisted registrations (`200 OK` with status `"WAITLISTED"` instead of `409 Conflict`).
+
+#### 2. Potential Weakened Assertions or False-Confidence Tests
+- **No Weakened Assertions Found:** The existing unit tests in `tests/product/test_service.py` (`test_register_waitlists_when_full`, `test_waitlist_fifo_ordering`, `test_cancel_promotes_first_waiting_user`) make strong and specific assertions on `.status` fields (`"ACTIVE"` vs `"WAITLISTED"`) and check exact list ordering and counts. No placeholder assertions (`assert True`) or empty tests were detected.
+
+#### 3. Exact File References for Gaps Found
+- **API / HTTP Layer Test Gap:** `tests/product/` (missing test file or test cases covering API response behavior for waitlisted registrations in `campusflow/api.py`).
+- **Service Cancellation Boundary Test Gap:** `tests/product/test_service.py` (lacks tests for canceling a waitlisted user and multi-cancellation cascading promotion sequences).

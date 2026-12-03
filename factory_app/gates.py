@@ -9,10 +9,10 @@ from .state import RUNS_DIR, VALID_STATUSES, get_run_dir, load_state, transition
 VALID_GATES = {"requirements", "plan", "review", "release"}
 VALID_DECISIONS = {"APPROVED", "MODIFIED", "REJECTED", "DEFERRED"}
 GATE_OWNERS = {
-    "requirements": "Giuseph Alexis Chan Torres (Product Owner)",
-    "plan": "Aldrin Enrique Novelo Góngora (Tech Lead)",
-    "review": "Erick Ricardo Vega Nolasco (Human Reviewer)",
-    "release": "Aldrin Enrique Novelo Góngora (Release Manager)",
+    "requirements": "Product Owner",
+    "plan": "Tech Lead",
+    "review": "Human Reviewer",
+    "release": "Release Manager",
 }
 
 GATE_EVIDENCE_CANDIDATES: dict[str, tuple[str, ...]] = {
@@ -24,6 +24,7 @@ GATE_EVIDENCE_CANDIDATES: dict[str, tuple[str, ...]] = {
 
 GATE_STATUS_TRANSITIONS: dict[tuple[str, str], str] = {
     ("requirements", "APPROVED"): "PLANNING",
+    ("requirements", "MODIFIED"): "PLANNING",
     ("requirements", "REJECTED"): "PLAN_REJECTED",
     ("plan", "APPROVED"): "IMPLEMENTING",
     ("plan", "REJECTED"): "PLAN_REJECTED",
@@ -113,10 +114,13 @@ def record_gate_decision(
         raise ValueError(f"Invalid factory status: {next_status!r}")
 
     path = get_gate_decision_path(normalized_id, normalized_gate, runs_dir=runs_dir)
+    actor_name = recorded_by or GATE_OWNERS[normalized_gate]
     transition_state(
         normalized_id,
         next_status,
         gate_updates={normalized_gate: normalized_decision},
+        actor=actor_name,
+        note=f"Human gate '{normalized_gate}' -> {normalized_decision}: {cleaned_reason}",
         runs_dir=runs_dir,
     )
 
@@ -126,7 +130,7 @@ def record_gate_decision(
         "decision": normalized_decision,
         "reason": cleaned_reason,
         "recorded_at": datetime.now(timezone.utc).isoformat(),
-        "recorded_by": recorded_by or GATE_OWNERS[normalized_gate],
+        "recorded_by": actor_name,
     }
     path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
     return evidence, path

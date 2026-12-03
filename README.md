@@ -74,13 +74,85 @@ Run the starter eval dataset with:
 agents-cli eval run
 ```
 
-## Start a factory run
+## Step-by-Step Factory Execution Flow
+
+Each stage runs as an isolated command backed by `runs/<CR-ID>/factory-state.json` (which records explicit state, `history[]` timeline, and `metrics`):
 
 ```bash
+# 0. Create an isolated branch for the Change Request
+git checkout -b cr/CR-001-waitlist
+
+# 1. Initialize run folder under runs/<CR-ID>/
 uv run python scripts/start_run.py CR-001
+
+# 2. Intake Agent (read-only -> 01-intake-report.md; stops on ambiguity)
+uv run python scripts/run_intake.py CR-001
+
+# 3. Planner Agent (read-only -> 02-plan.md)
+uv run python scripts/run_planner.py CR-001
+
+# 4. HUMAN GATE 1 — Tech Lead approves plan (03-human-plan-decision.json)
 uv run python scripts/approve_gate.py CR-001 plan APPROVED "Plan reviewed by Tech Lead"
+
+# 5. Coder Agent (bounded strictly to campusflow/ and tests/product/ -> 04-coder-report.md)
+uv run python scripts/run_coder.py CR-001
+
+# 6. Deterministic Verification (pytest + ruff -> 05-verification.txt) + TestAnalyst
+#    If VERIFICATION_FAILED -> re-run step 5 (`run_coder.py`) and repeat step 6.
+uv run python scripts/run_verification.py CR-001
+
+# 7. Independent Reviewer (read-only -> 06-review-report.md)
+uv run python scripts/run_review.py CR-001
+
+# 8. Security Gate (Semgrep + pip-audit + Gitleaks + SecurityAgent -> 07-security-report.md)
+uv run python scripts/run_security.py CR-001
+
+# 9. HUMAN GATE 2 — Human Reviewer triages findings (08-human-review-decisions.md/.json)
+uv run python scripts/record_review_decisions.py CR-001 --approve-clean --reason "No blocking MUST FIX findings"
+
+# 10. (Only if MUST FIX findings were ACCEPTED/MODIFIED in step 9)
+#     Runs Fix (09) -> Re-verification (10) -> Re-review (11), then returns to step 9:
+# uv run python scripts/run_fix_cycle.py CR-001
+
+# 11. Evidence Consolidation (factory-run.json + traceability.md + timeline)
+uv run python scripts/run_evidence.py CR-001
+
+# 12. HUMAN GATE 3 — Release Manager (12-release-decision.json -> READY_FOR_HUMAN_MERGE)
+uv run python scripts/run_release_gate.py CR-001 APPROVED "All gates, verification, security, and traceability verified"
+
+# Inspect current state at any time:
 uv run python scripts/show_run.py CR-001
 ```
+
+> **Tip:** `run_verification.py`, `run_security.py`, and `run_evidence.py` accept `--deterministic-only` (skips LLM calls to save Free Tier quota) and `--verbose` (prints full raw JSON instead of the compact summary).
+
+### Ambiguous Change Request Flow (`CR-005`)
+
+```bash
+uv run python scripts/start_run.py CR-005
+uv run python scripts/run_intake.py CR-005
+# Stops automatically in CLARIFICATION_REQUIRED (no 02-plan.md generated)
+
+# Product Owner records deterministic policy:
+uv run python scripts/approve_gate.py CR-005 requirements APPROVED "<Product Owner policy>"
+
+# Planner resumes incorporating human-requirements-decision.json:
+uv run python scripts/run_planner.py CR-005
+```
+
+### Local Security Scanners Setup (Windows / Linux / macOS)
+
+```bash
+uv tool install semgrep          # SAST
+uv pip install pip-audit         # SCA
+winget install Gitleaks.Gitleaks # Secret scanning (Windows; or brew install gitleaks on macOS)
+```
+
+### Gemini Free Tier (`429`) Safeguards
+
+Configure in `.env` (see `.env.example`):
+- `GEMINI_MIN_REQUEST_INTERVAL_SEC="5.0"` — proactive spacing between sequential CLI calls (~12 RPM max).
+- `GEMINI_RETRY_ATTEMPTS="3"` & `GEMINI_RETRY_BASE_DELAY="2.0"` — backoff honoring `retryDelay`; saves a resumable `checkpoint` in `factory-state.json` if retries are exhausted.
 
 ## Student mission
 
@@ -140,16 +212,7 @@ PR Evidence
 
 CR-005 is intentionally ambiguous. A good factory must stop for clarification rather than inventing policy.
 
-## Intentionally incomplete
+## Remaining Milestones Before Final Defense
 
-Students still have to implement:
-
-- the complete orchestrator;
-- bounded Coder write tools;
-- Git branch/diff/commit evidence;
-- security scanner integration;
-- human finding decisions;
-- fix -> reverify -> rereview;
-- release readiness;
-- traceability and `factory-run.json`;
-- expanded agent evals.
+- Complete end-to-end runs in `runs/` for `CR-002` and `CR-003` (`CR-001` complete; `CR-005` stop/clarification/resume).
+- Complete remaining agent eval cases (`E03`, `E04`, `E05`) and `agents-cli eval compare` baseline vs. improved report.

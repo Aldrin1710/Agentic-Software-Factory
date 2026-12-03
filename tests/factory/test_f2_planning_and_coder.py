@@ -145,7 +145,7 @@ def test_coder_blocked_until_human_plan_gate_approved(tmp_path: Path):
         "gate": "plan",
         "decision": "APPROVED",
         "reason": "Architecture verified by Tech Lead",
-        "recorded_by": "Aldrin Enrique Novelo Góngora (Tech Lead)",
+        "recorded_by": "Tech Lead",
     }
     (run_dir / "03-human-plan-decision.json").write_text(json.dumps(decision), encoding="utf-8")
 

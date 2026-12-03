@@ -14,6 +14,28 @@ from factory_app.state import RUNS_DIR  # noqa: E402
 from factory_app.verification import run_verification  # noqa: E402
 
 
+def _summarize_verification(result: dict) -> dict:
+    checks = []
+    for entry in result.get("results", []):
+        cmd = str(entry.get("command", "")).lower()
+        name = "pytest" if "pytest" in cmd else ("ruff" if "ruff" in cmd else "check")
+        rc = entry.get("returncode")
+        checks.append({
+            "check": name,
+            "status": "PASS" if rc == 0 else "FAIL",
+            "returncode": rc,
+        })
+    return {
+        "change_id": result.get("change_id"),
+        "ok": result.get("ok"),
+        "status": result.get("status"),
+        "verification": result.get("verification"),
+        "checks": checks,
+        "test_analyst_ran": result.get("test_analysis") is not None,
+        "verification_report": result.get("verification_report"),
+    }
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -22,19 +44,20 @@ def main(
     agent_runner=None,
 ) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if not args or len(args) > 2:
+    if not args:
         raise SystemExit(
-            "Usage: python scripts/run_verification.py CR-001 [--deterministic-only]"
+            "Usage: python scripts/run_verification.py CR-001 [--deterministic-only] [--verbose]"
         )
 
     change_id = args[0].strip().upper()
-    deterministic_only = False
-    if len(args) == 2:
-        if args[1] != "--deterministic-only":
-            raise SystemExit(
-                f"Unknown flag: {args[1]!r}. Supported flag: --deterministic-only"
-            )
-        deterministic_only = True
+    flags = set(args[1:])
+    supported = {"--deterministic-only", "--verbose"}
+    unknown = sorted(flags - supported)
+    if unknown:
+        raise SystemExit(f"Unknown flag(s): {unknown}. Supported: {sorted(supported)}")
+
+    deterministic_only = "--deterministic-only" in flags
+    verbose = "--verbose" in flags
 
     kwargs: dict = {
         "runs_dir": runs_dir or RUNS_DIR,
@@ -52,7 +75,8 @@ def main(
     except FileNotFoundError as exc:
         raise SystemExit(f"Run not found: {exc}") from exc
 
-    print(json.dumps(result, indent=2))
+    output = result if verbose else _summarize_verification(result)
+    print(json.dumps(output, indent=2))
     return 0 if result["ok"] else 1
 
 

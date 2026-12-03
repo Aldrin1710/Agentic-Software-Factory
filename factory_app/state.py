@@ -4,6 +4,7 @@ import json
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CR_DIR = REPO_ROOT / "change_requests"
@@ -26,6 +27,36 @@ VALID_STATUSES = {
     "RELEASE_BLOCKED",
     "READY_FOR_HUMAN_MERGE",
 }
+
+
+def default_metrics() -> dict[str, int]:
+    """Return baseline runtime metrics for a factory run."""
+    return {
+        "rate_limit_retries": 0,
+        "verification_runs": 0,
+        "verification_passes": 0,
+        "verification_failures": 0,
+        "review_runs": 0,
+        "security_runs": 0,
+        "fix_cycles": 0,
+    }
+
+
+def _ensure_state_tracking(state: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Ensure history[] and metrics{} exist on loaded state for backward compatibility."""
+    history = state.setdefault("history", [])
+    if not isinstance(history, list):
+        history = []
+        state["history"] = history
+
+    raw_metrics = state.get("metrics")
+    metrics = default_metrics()
+    if isinstance(raw_metrics, dict):
+        for key, value in raw_metrics.items():
+            if isinstance(value, int) and not isinstance(value, bool):
+                metrics[key] = value
+    state["metrics"] = metrics
+    return history, metrics
 
 
 def find_change_request(change_id: str, cr_dir: Path = CR_DIR) -> Path:
@@ -72,6 +103,8 @@ def init_run(change_id: str, *, runs_dir: Path = RUNS_DIR, cr_dir: Path = CR_DIR
             "review": "NOT_RUN",
             "security": "NOT_RUN",
             "iterations": 0,
+            "history": [],
+            "metrics": default_metrics(),
         }
         state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
@@ -99,16 +132,90 @@ def transition_state(
     *,
     gate_updates: dict[str, str] | None = None,
     extra_updates: dict | None = None,
+    actor: str = "factory",
+    note: str = "",
     runs_dir: Path = RUNS_DIR,
 ) -> dict:
     if new_status not in VALID_STATUSES:
         raise ValueError(f"Invalid factory status: {new_status!r}")
     state = load_state(change_id, runs_dir=runs_dir)
+    now = datetime.now(timezone.utc).isoformat()
+    from_status = state.get("status")
+    history, metrics = _ensure_state_tracking(state)
+
     state["status"] = new_status
-    state["updated_at"] = datetime.now(timezone.utc).isoformat()
+    state["updated_at"] = now
     if gate_updates:
         state.setdefault("human_gates", {}).update(gate_updates)
     if extra_updates:
         state.update(extra_updates)
+        if "verification" in extra_updates:
+            verif = str(extra_updates["verification"]).strip().upper()
+            if verif in {"PASS", "FAIL"}:
+                metrics["verification_runs"] += 1
+                if verif == "PASS":
+                    metrics["verification_passes"] += 1
+                else:
+                    metrics["verification_failures"] += 1
+        if "review" in extra_updates:
+            rev = str(extra_updates["review"]).strip().upper()
+            if rev and rev != "NOT_RUN":
+                metrics["review_runs"] += 1
+        if "security" in extra_updates:
+            sec = str(extra_updates["security"]).strip().upper()
+            if sec and sec != "NOT_RUN":
+                metrics["security_runs"] += 1
+
+    if new_status == "FIX_IN_PROGRESS" and from_status != "FIX_IN_PROGRESS":
+        metrics["fix_cycles"] += 1
+
+    history.append(
+        {
+            "timestamp": now,
+            "from_status": from_status,
+            "to_status": new_status,
+            "actor": actor,
+            "note": note,
+        }
+    )
+    save_state(change_id, state, runs_dir=runs_dir)
+    return state
+
+
+def record_runtime_event(
+    change_id: str,
+    *,
+    event_type: str,
+    stage: str,
+    actor: str = "orchestrator",
+    note: str = "",
+    rate_limit_retries_delta: int = 0,
+    checkpoint: dict[str, Any] | None = None,
+    runs_dir: Path = RUNS_DIR,
+) -> dict:
+    """Record a runtime event (e.g. 429 retry or checkpoint) without mutating status."""
+    state = load_state(change_id, runs_dir=runs_dir)
+    now = datetime.now(timezone.utc).isoformat()
+    history, metrics = _ensure_state_tracking(state)
+
+    if rate_limit_retries_delta:
+        metrics["rate_limit_retries"] += int(rate_limit_retries_delta)
+
+    if checkpoint is not None:
+        state["checkpoint"] = dict(checkpoint)
+
+    current_status = state.get("status")
+    state["updated_at"] = now
+    history.append(
+        {
+            "timestamp": now,
+            "from_status": current_status,
+            "to_status": current_status,
+            "actor": actor,
+            "note": note or f"{event_type} during {stage}",
+            "event_type": event_type,
+            "stage": stage,
+        }
+    )
     save_state(change_id, state, runs_dir=runs_dir)
     return state

@@ -14,6 +14,24 @@ from factory_app.security import run_security_review  # noqa: E402
 from factory_app.state import RUNS_DIR  # noqa: E402
 
 
+def _summarize_security(result: dict) -> dict:
+    scanners_summary = {
+        name: (scan.get("status", "UNKNOWN") if isinstance(scan, dict) else str(scan))
+        for name, scan in (result.get("scanners") or {}).items()
+    }
+    return {
+        "change_id": result.get("change_id"),
+        "ok": result.get("ok"),
+        "status": result.get("status"),
+        "security": result.get("security"),
+        "blocks_flow": result.get("blocks_flow"),
+        "missing_scanners": result.get("missing_scanners", []),
+        "scanners": scanners_summary,
+        "blocking_reasons": result.get("blocking_reasons", []),
+        "security_report": result.get("security_report"),
+    }
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -23,19 +41,20 @@ def main(
     scanner_runner=None,
 ) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if not args or len(args) > 2:
+    if not args:
         raise SystemExit(
-            "Usage: python scripts/run_security.py CR-001 [--deterministic-only]"
+            "Usage: python scripts/run_security.py CR-001 [--deterministic-only] [--verbose]"
         )
 
     change_id = args[0].strip().upper()
-    deterministic_only = False
-    if len(args) == 2:
-        if args[1] != "--deterministic-only":
-            raise SystemExit(
-                f"Unknown flag: {args[1]!r}. Supported flag: --deterministic-only"
-            )
-        deterministic_only = True
+    flags = set(args[1:])
+    supported = {"--deterministic-only", "--verbose"}
+    unknown = sorted(flags - supported)
+    if unknown:
+        raise SystemExit(f"Unknown flag(s): {unknown}. Supported: {sorted(supported)}")
+
+    deterministic_only = "--deterministic-only" in flags
+    verbose = "--verbose" in flags
 
     kwargs: dict = {
         "runs_dir": runs_dir or RUNS_DIR,
@@ -55,7 +74,8 @@ def main(
     except FileNotFoundError as exc:
         raise SystemExit(f"Run not found: {exc}") from exc
 
-    print(json.dumps(result, indent=2))
+    output = result if verbose else _summarize_security(result)
+    print(json.dumps(output, indent=2))
     return 0 if result["ok"] else 1
 
 
