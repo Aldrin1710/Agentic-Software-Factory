@@ -1,0 +1,37 @@
+{
+  "change_id": "CR-005",
+  "gate": "release",
+  "decision": "APPROVED",
+  "reason": "All gates passed: Intake stopped on ambiguity (CLARIFICATION_REQUIRED), Product Owner recorded deterministic 6-point priority policy, server-side priority waitlist promotion implemented and verified (133 passed, ruff PASS), security PASS, and traceability complete",
+  "recorded_at": "2026-12-03T22:31:19.321282+00:00",
+  "recorded_by": "Release Manager",
+  "final_status": "READY_FOR_HUMAN_MERGE",
+  "auto_merge": false,
+  "readiness_checks": {
+    "plan_gate": {
+      "ok": true,
+      "recorded_by": "Tech Lead"
+    },
+    "verification": {
+      "ok": true,
+      "artifact": "10-reverification.txt"
+    },
+    "security": {
+      "ok": true,
+      "artifact": "07-security-report.md"
+    },
+    "review_gate": {
+      "ok": true,
+      "recorded_by": "Human Reviewer",
+      "rereview_present": true
+    },
+    "traceability": {
+      "ok": true,
+      "artifact": "traceability.md"
+    },
+    "factory_run": {
+      "ok": true,
+      "artifact": "factory-run.json"
+    }
+  }
+}

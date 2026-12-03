@@ -1,0 +1,11 @@
+{
+  "change_id": "CR-005",
+  "gate": "review",
+  "decision": "APPROVED",
+  "reason": "Verified 09-fix-report.md, 10-reverification.txt (133 passed, ruff PASS), 11-rereview.md (ALL_MUST_FIX_RESOLVED), and security PASS after restoring CR-004 CSV escaping test and enforcing Product Owner deterministic priority policy",
+  "recorded_at": "2026-12-03T22:30:22.631446+00:00",
+  "recorded_by": "Human Reviewer",
+  "findings": [],
+  "accepted_must_fix_ids": [],
+  "markdown_report": "08-human-review-decisions.md"
+}

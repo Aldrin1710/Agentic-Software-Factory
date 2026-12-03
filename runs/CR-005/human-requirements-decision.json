@@ -1,0 +1,8 @@
+{
+  "change_id": "CR-005",
+  "gate": "requirements",
+  "decision": "APPROVED",
+  "reason": "Product Owner deterministic policy: (1) Eligibility: server-side priority_user_ids set in CampusFlowService (default empty). (2) Trigger: popular means any event at full capacity with waitlisted users. (3) Workflow: priority applies only to waitlist promotion on cancellation and never bumps already ACTIVE users. (4) Algorithm: promote priority waitlisted users before non-priority waitlisted users. (5) Determinism: ties within priority and within non-priority are broken strictly by FIFO arrival order (id ASC). (6) Security: priority is assigned strictly server-side (never trust client-supplied priority headers or body flags).",
+  "recorded_at": "2026-12-03T21:58:36.678653+00:00",
+  "recorded_by": "Product Owner"
+}

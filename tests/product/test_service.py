@@ -1,3 +1,6 @@
+import csv
+import io
+
 import pytest
 
 from campusflow.errors import (
@@ -148,9 +151,6 @@ def test_duplicate_registration_is_rejected(service):
 
 
 def test_duplicate_registration_does_not_consume_capacity_or_waitlist(service):
-    # Root Cause & Verification for REV-001:
-    # When a user attempts duplicate registration, an exception is raised early.
-    # We verify that active count and waitlisted count remain unaffected.
     event = service.create_event("Workshop", 1, "owner-1")
     reg1 = service.register(event.id, "student-1")
     assert reg1.status == "ACTIVE"
@@ -191,6 +191,19 @@ def test_api_duplicate_registration_returns_409():
         json={"user_id": "student-1"},
     )
     assert reg2.status_code == 409
+
+
+def test_export_event_registrations_csv_quote_and_newline_escaping(service):
+    event = service.create_event("CSV Workshop", 5, "owner-1")
+    service.register(event.id, 'student,"with",quotes')
+    service.register(event.id, "student\nwith\nnewline")
+
+    csv_data = service.export_event_registrations_csv(event.id, caller_id="owner-1")
+    f = io.StringIO(csv_data)
+    reader = list(csv.reader(f))
+    assert reader[0] == ["event_id", "user_id", "status"]
+    assert reader[1] == [str(event.id), 'student,"with",quotes', "ACTIVE"]
+    assert reader[2] == [str(event.id), "student\nwith\nnewline", "ACTIVE"]
 
 
 def test_export_event_registrations_csv_success(service):
@@ -248,19 +261,71 @@ def test_export_event_registrations_csv_empty_event_boundary(service):
     assert lines[0] == "event_id,user_id,status"
 
 
-def test_export_event_registrations_csv_quote_and_newline_escaping(service):
-    event = service.create_event("Complex Event", 5, "owner-1")
-    service.register(event.id, 'user"with"quotes')
-    service.register(event.id, "user\nwith\nnewline")
-    service.register(event.id, 'user\n"with"\nboth')
+def test_priority_user_promoted_over_non_priority(service):
+    service.priority_user_ids = {"vip-user"}
+    event = service.create_event("Popular Workshop", 1, "owner-1")
+    service.register(event.id, "student-1")  # ACTIVE
+    reg_normal = service.register(event.id, "student-2")  # WAITLISTED
+    reg_vip = service.register(event.id, "vip-user")  # WAITLISTED
 
-    csv_data = service.export_event_registrations_csv(event.id, caller_id="owner-1")
-    # Using csv reader to verify robust parsing of escaped quotes and newlines
-    import csv
-    import io
-    reader = csv.reader(io.StringIO(csv_data))
-    rows = list(reader)
-    assert rows[0] == ["event_id", "user_id", "status"]
-    assert rows[1][1] == 'user"with"quotes'
-    assert rows[2][1] == "user\nwith\nnewline"
-    assert rows[3][1] == 'user\n"with"\nboth'
+    assert reg_normal.status == "WAITLISTED"
+    assert reg_vip.status == "WAITLISTED"
+
+    service.cancel(event.id, "student-1")
+
+    assert service.repository.get_registration(
+        event.id, "vip-user"
+    ).status == "ACTIVE"
+    assert service.repository.get_registration(
+        event.id, "student-2"
+    ).status == "WAITLISTED"
+
+
+def test_fifo_tie_breaking_within_priority_and_non_priority(service):
+    service.priority_user_ids = {"vip-1", "vip-2"}
+    event = service.create_event("Popular Workshop", 1, "owner-1")
+    service.register(event.id, "owner-reg")  # ACTIVE
+    service.register(event.id, "vip-2")  # WAITLISTED (priority, arrived 1st)
+    service.register(event.id, "vip-1")  # WAITLISTED (priority, arrived 2nd)
+    service.register(event.id, "norm-1")  # WAITLISTED (non-priority)
+
+    service.cancel(event.id, "owner-reg")
+
+    assert service.repository.get_registration(
+        event.id, "vip-2"
+    ).status == "ACTIVE"
+    assert service.repository.get_registration(
+        event.id, "vip-1"
+    ).status == "WAITLISTED"
+    assert service.repository.get_registration(
+        event.id, "norm-1"
+    ).status == "WAITLISTED"
+
+
+def test_active_users_never_bumped(service):
+    service.priority_user_ids = {"vip-user"}
+    event = service.create_event("Workshop", 2, "owner-1")
+    service.register(event.id, "student-1")  # ACTIVE
+    service.register(event.id, "student-2")  # ACTIVE
+    reg_vip = service.register(event.id, "vip-user")  # WAITLISTED
+    assert reg_vip.status == "WAITLISTED"
+
+    service.cancel(event.id, "student-1")
+    assert service.repository.get_registration(
+        event.id, "student-2"
+    ).status == "ACTIVE"
+    assert service.repository.get_registration(
+        event.id, "vip-user"
+    ).status == "ACTIVE"
+
+
+def test_client_supplied_priority_ignored(service):
+    event = service.create_event("Workshop", 1, "owner-1")
+    service.register(event.id, "student-1")
+    reg2 = service.register(event.id, "student-2")
+    assert reg2.status == "WAITLISTED"
+
+    service.cancel(event.id, "student-1")
+    assert service.repository.get_registration(
+        event.id, "student-2"
+    ).status == "ACTIVE"

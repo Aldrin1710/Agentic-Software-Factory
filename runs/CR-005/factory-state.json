@@ -1,0 +1,324 @@
+{
+  "change_id": "CR-005",
+  "created_at": "2026-12-03T21:51:53.440384+00:00",
+  "status": "READY_FOR_HUMAN_MERGE",
+  "human_gates": {
+    "requirements": "APPROVED",
+    "plan": "APPROVED",
+    "review": "APPROVED",
+    "release": "APPROVED"
+  },
+  "verification": "PASS",
+  "review": "PASS",
+  "security": "PASS",
+  "iterations": 8,
+  "history": [
+    {
+      "timestamp": "2026-12-03T21:52:16.830549+00:00",
+      "from_status": "INTAKE_PENDING",
+      "to_status": "CLARIFICATION_REQUIRED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:58:36.677773+00:00",
+      "from_status": "CLARIFICATION_REQUIRED",
+      "to_status": "PLANNING",
+      "actor": "Product Owner",
+      "note": "Human gate 'requirements' -> APPROVED: Product Owner deterministic policy: (1) Eligibility: server-side priority_user_ids set in CampusFlowService (default empty). (2) Trigger: popular means any event at full capacity with waitlisted users. (3) Workflow: priority applies only to waitlist promotion on cancellation and never bumps already ACTIVE users. (4) Algorithm: promote priority waitlisted users before non-priority waitlisted users. (5) Determinism: ties within priority and within non-priority are broken strictly by FIFO arrival order (id ASC). (6) Security: priority is assigned strictly server-side (never trust client-supplied priority headers or body flags)."
+    },
+    {
+      "timestamp": "2026-12-03T21:58:50.140854+00:00",
+      "from_status": "PLANNING",
+      "to_status": "AWAITING_PLAN_APPROVAL",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T21:59:40.030190+00:00",
+      "from_status": "AWAITING_PLAN_APPROVAL",
+      "to_status": "IMPLEMENTING",
+      "actor": "Tech Lead",
+      "note": "Human gate 'plan' -> APPROVED: Plan approved: aligns with Product Owner deterministic priority policy, API -> Service -> Repository (NFR-01), and server-side authority (NFR-03)"
+    },
+    {
+      "timestamp": "2026-12-03T21:59:50.343025+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Starting CoderAgent implementation."
+    },
+    {
+      "timestamp": "2026-12-03T22:02:33.638428+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "IMPLEMENTING",
+      "actor": "orchestrator",
+      "note": "Recovered after 1 Gemini 429 retry(ies).",
+      "event_type": "RATE_LIMIT_RETRY_RECOVERED",
+      "stage": "coder"
+    },
+    {
+      "timestamp": "2026-12-03T22:02:33.655610+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:03:17.853105+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:04:10.262438+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:05:11.649237+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "IMPLEMENTING",
+      "actor": "CoderAgent",
+      "note": "Retrying CoderAgent after VERIFICATION_FAILED (iteration 1)."
+    },
+    {
+      "timestamp": "2026-12-03T22:05:41.677895+00:00",
+      "from_status": "IMPLEMENTING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:06:30.383726+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:07:19.145994+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "INDEPENDENT_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:08:19.085127+00:00",
+      "from_status": "INDEPENDENT_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:11:51.517306+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:13:37.804445+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:14:36.240671+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> MODIFIED: Human Reviewer escalated removed CR-004 test to MUST FIX per zero-deleted-tests policy"
+    },
+    {
+      "timestamp": "2026-12-03T22:14:47.103897+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:14:56.150056+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:15:35.180949+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:16:24.847421+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:16:51.109355+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:17:30.184702+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:18:22.186632+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:18:31.849298+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:19:15.240744+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:21:03.628751+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:22:42.207214+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:22:56.266301+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:23:36.457614+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:24:28.964683+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:24:38.419019+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:25:18.667167+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:26:03.211816+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:26:31.835600+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:27:11.960517+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "VERIFICATION_FAILED",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:27:56.406838+00:00",
+      "from_status": "VERIFICATION_FAILED",
+      "to_status": "FIX_IN_PROGRESS",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:28:32.007909+00:00",
+      "from_status": "FIX_IN_PROGRESS",
+      "to_status": "VERIFICATION_RUNNING",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:29:19.813661+00:00",
+      "from_status": "VERIFICATION_RUNNING",
+      "to_status": "AWAITING_HUMAN_REVIEW",
+      "actor": "ReviewerAgent",
+      "note": "Completed fix cycle iteration 8 (verdict=ALL_MUST_FIX_RESOLVED)."
+    },
+    {
+      "timestamp": "2026-12-03T22:30:22.630247+00:00",
+      "from_status": "AWAITING_HUMAN_REVIEW",
+      "to_status": "EVIDENCE_PACKAGING",
+      "actor": "Human Reviewer",
+      "note": "Human gate 'review' -> APPROVED: Verified 09-fix-report.md, 10-reverification.txt (133 passed, ruff PASS), 11-rereview.md (ALL_MUST_FIX_RESOLVED), and security PASS after restoring CR-004 CSV escaping test and enforcing Product Owner deterministic priority policy"
+    },
+    {
+      "timestamp": "2026-12-03T22:30:30.620476+00:00",
+      "from_status": "EVIDENCE_PACKAGING",
+      "to_status": "AWAITING_RELEASE_GATE",
+      "actor": "factory",
+      "note": ""
+    },
+    {
+      "timestamp": "2026-12-03T22:31:19.320668+00:00",
+      "from_status": "AWAITING_RELEASE_GATE",
+      "to_status": "READY_FOR_HUMAN_MERGE",
+      "actor": "Release Manager",
+      "note": "Human gate 'release' -> APPROVED: All gates passed: Intake stopped on ambiguity (CLARIFICATION_REQUIRED), Product Owner recorded deterministic 6-point priority policy, server-side priority waitlist promotion implemented and verified (133 passed, ruff PASS), security PASS, and traceability complete"
+    }
+  ],
+  "metrics": {
+    "rate_limit_retries": 1,
+    "verification_runs": 9,
+    "verification_passes": 2,
+    "verification_failures": 7,
+    "review_runs": 3,
+    "security_runs": 1,
+    "fix_cycles": 7
+  },
+  "updated_at": "2026-12-03T22:31:19.320668+00:00",
+  "evidence": "READY"
+}
