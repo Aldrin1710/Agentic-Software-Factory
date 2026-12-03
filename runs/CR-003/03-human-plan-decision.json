@@ -1,0 +1,8 @@
+{
+  "change_id": "CR-003",
+  "gate": "plan",
+  "decision": "APPROVED",
+  "reason": "Plan approved; Tech Lead decision: enforce uniqueness in both CampusFlowService and SQLite UNIQUE(event_id, user_id)",
+  "recorded_at": "2026-12-03T16:53:39.236886+00:00",
+  "recorded_by": "Tech Lead"
+}

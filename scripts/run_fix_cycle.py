@@ -11,6 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from factory_app.gates import GateBlockedError  # noqa: E402
+from factory_app.orchestrator import RateLimitExhaustedError  # noqa: E402
 from factory_app.review_cycle import DEFAULT_MAX_FIX_ITERATIONS, run_fix_cycle  # noqa: E402
 from factory_app.state import RUNS_DIR  # noqa: E402
 
@@ -56,6 +57,8 @@ def main(
 
     try:
         result = asyncio.run(run_fix_cycle(parsed.change_id, **kwargs))
+    except RateLimitExhaustedError as exc:
+        raise SystemExit(str(exc)) from None
     except FileNotFoundError as exc:
         raise SystemExit(f"Run not found: {exc}") from exc
     except (ValueError, GateBlockedError) as exc:

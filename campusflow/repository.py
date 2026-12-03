@@ -26,7 +26,8 @@ class SQLiteCampusFlowRepository:
                 event_id INTEGER NOT NULL,
                 user_id TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'ACTIVE',
-                FOREIGN KEY(event_id) REFERENCES events(id)
+                FOREIGN KEY(event_id) REFERENCES events(id),
+                UNIQUE(event_id, user_id)
             );
             """
         )

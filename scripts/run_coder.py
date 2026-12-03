@@ -10,7 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from factory_app.gates import GateBlockedError  # noqa: E402
-from factory_app.orchestrator import run_coder  # noqa: E402
+from factory_app.orchestrator import RateLimitExhaustedError, run_coder  # noqa: E402
 
 
 def main() -> None:
@@ -21,6 +21,8 @@ def main() -> None:
         result = asyncio.run(run_coder(change_id))
     except GateBlockedError as exc:
         raise SystemExit(f"BLOCKED BY HUMAN GATE: {exc}") from exc
+    except RateLimitExhaustedError as exc:
+        raise SystemExit(str(exc)) from None
     print(json.dumps(result, indent=2))
 
 

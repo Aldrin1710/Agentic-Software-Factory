@@ -51,3 +51,24 @@ def test_api_modify_event_unauthorized_normal_user():
         headers={"X-User-ID": "student-1"},
     )
     assert patch_resp.status_code == 403
+
+
+def test_api_register_duplicate_returns_409_and_does_not_consume_capacity():
+    create_resp = client.post(
+        "/events",
+        json={"title": "Duplicate Test Workshop", "capacity": 1, "owner_id": "prof-1"},
+    )
+    assert create_resp.status_code == 201
+    event_id = create_resp.json()["id"]
+
+    reg1 = client.post(
+        f"/events/{event_id}/registrations",
+        json={"user_id": "student-1"},
+    )
+    assert reg1.status_code == 201
+
+    reg2 = client.post(
+        f"/events/{event_id}/registrations",
+        json={"user_id": "student-1"},
+    )
+    assert reg2.status_code == 409

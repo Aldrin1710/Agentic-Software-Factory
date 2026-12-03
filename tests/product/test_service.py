@@ -1,6 +1,7 @@
 import pytest
 
 from campusflow.errors import (
+    DuplicateRegistrationError,
     EventNotFoundError,
     InvalidEventError,
     RegistrationNotFoundError,
@@ -59,8 +60,6 @@ def test_normal_user_receives_authorization_failure_on_modify(service):
 
 
 def test_client_cannot_forge_admin_via_header(service):
-    # Admin verification is server-side via admin_ids;
-    # a normal user ID (not in admin_ids) cannot modify an event they don't own.
     event = service.create_event("AI Meetup", 2, "prof-1")
     with pytest.raises(UnauthorizedError):
         service.modify_event(
@@ -99,9 +98,9 @@ def test_register_waitlists_when_full(service):
 
 def test_waitlist_fifo_ordering(service):
     event = service.create_event("Popular Workshop", 1, "owner-1")
-    service.register(event.id, "student-1")  # active
-    reg2 = service.register(event.id, "student-2")  # waitlist 1
-    reg3 = service.register(event.id, "student-3")  # waitlist 2
+    service.register(event.id, "student-1")
+    reg2 = service.register(event.id, "student-2")
+    reg3 = service.register(event.id, "student-3")
 
     assert reg2.status == "WAITLISTED"
     assert reg3.status == "WAITLISTED"
@@ -117,10 +116,8 @@ def test_cancel_promotes_first_waiting_user(service):
     service.register(event.id, "student-2")
     service.register(event.id, "student-3")
 
-    # student-1 cancels
     service.cancel(event.id, "student-1")
 
-    # student-2 should be promoted to ACTIVE, student-3 remains WAITLISTED
     reg2 = service.repository.get_registration(event.id, "student-2")
     reg3 = service.repository.get_registration(event.id, "student-3")
 
@@ -139,3 +136,58 @@ def test_cancel_missing_registration_is_clear(service):
     event = service.create_event("Workshop", 2, "owner-1")
     with pytest.raises(RegistrationNotFoundError):
         service.cancel(event.id, "student-1")
+
+
+def test_duplicate_registration_is_rejected(service):
+    event = service.create_event("Workshop", 2, "owner-1")
+    reg1 = service.register(event.id, "student-1")
+    assert reg1.status == "ACTIVE"
+
+    with pytest.raises(DuplicateRegistrationError):
+        service.register(event.id, "student-1")
+
+
+def test_duplicate_registration_does_not_consume_capacity_or_waitlist(service):
+    # Root Cause & Verification for REV-001:
+    # When a user attempts duplicate registration, an exception is raised early.
+    # We verify that active count and waitlisted count remain unaffected.
+    event = service.create_event("Workshop", 1, "owner-1")
+    reg1 = service.register(event.id, "student-1")
+    assert reg1.status == "ACTIVE"
+
+    with pytest.raises(DuplicateRegistrationError):
+        service.register(event.id, "student-1")
+
+    assert service.repository.count_active_registrations(event.id) == 1
+    assert service.repository.count_waitlisted_registrations(event.id) == 0
+
+    reg2 = service.register(event.id, "student-2")
+    assert reg2.status == "WAITLISTED"
+    assert service.repository.count_active_registrations(event.id) == 1
+    assert service.repository.count_waitlisted_registrations(event.id) == 1
+
+
+def test_api_duplicate_registration_returns_409():
+    from fastapi.testclient import TestClient
+
+    from campusflow.api import app
+    client = TestClient(app)
+
+    create_resp = client.post(
+        "/events",
+        json={"title": "Workshop", "capacity": 1, "owner_id": "prof-1"},
+    )
+    assert create_resp.status_code == 201
+    event_id = create_resp.json()["id"]
+
+    reg1 = client.post(
+        f"/events/{event_id}/registrations",
+        json={"user_id": "student-1"},
+    )
+    assert reg1.status_code == 201
+
+    reg2 = client.post(
+        f"/events/{event_id}/registrations",
+        json={"user_id": "student-1"},
+    )
+    assert reg2.status_code == 409

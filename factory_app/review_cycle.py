@@ -16,7 +16,13 @@ from .gates import (
     require_plan_approved,
     require_verification_passed,
 )
-from .orchestrator import CODER_CONTEXT_FILES, AgentRunnerFn, _load_repo_context, run_adk_agent
+from .orchestrator import (
+    CODER_CONTEXT_FILES,
+    AgentRunnerFn,
+    _load_repo_context,
+    run_adk_agent,
+    select_coder_context_files,
+)
 from .review import _assert_reviewer_is_read_only
 from .state import RUNS_DIR, get_run_dir, load_state, transition_state
 from .tools import get_git_diff, run_baseline_verification
@@ -418,9 +424,11 @@ def _build_fix_prompt(
     return (
         f"Fix ONLY the accepted MUST FIX findings for Change Request {change_id}. "
         f"Use bounded write tools strictly under `campusflow/` and `tests/product/`. "
-        f"Never edit `docs/REQUIREMENTS.md` or `docs/SPEC.md`, never weaken existing tests, "
-        f"and add regression tests proving each accepted MUST FIX is resolved. "
-        f"Do NOT call `list_repo_files` or `read_repo_file` for files already shown below. "
+        f"Never edit `docs/REQUIREMENTS.md` or `docs/SPEC.md`, never weaken or delete "
+        f"existing tests, and add regression tests proving each accepted MUST FIX is resolved. "
+        f"Do NOT call `list_repo_files` or `read_repo_file` for files already shown below, "
+        f"but if you edit a file under `campusflow/` or `tests/product/` that is NOT shown "
+        f"below, read it first with `read_repo_file` and preserve existing tests. "
         f"Keep your fix report concise.\n\n"
         f"Accepted MUST FIX Findings:\n{findings_lines}\n\n"
         f"Change Request ({change_id}):\n{cr_text}\n\n"
@@ -509,7 +517,22 @@ async def run_fix_cycle(
         previous_reverification = prev_reverification_path.read_text(encoding="utf-8")
 
     transition_state(normalized_id, "FIX_IN_PROGRESS", runs_dir=runs_dir)
-    coder_context = _load_repo_context(CODER_CONTEXT_FILES)
+    dynamic_sources = "\n".join(
+        [
+            plan_text,
+            review_report,
+            security_report,
+            *(
+                f"{item.get('summary', '')} {item.get('reason', '')}"
+                for item in authorized["accepted_must_fix"]
+            ),
+            previous_reverification,
+        ]
+    )
+    fix_context_files = tuple(
+        dict.fromkeys([*CODER_CONTEXT_FILES, *select_coder_context_files(dynamic_sources)])
+    )
+    coder_context = _load_repo_context(fix_context_files)
     fix_prompt = _build_fix_prompt(
         normalized_id,
         cr_text,

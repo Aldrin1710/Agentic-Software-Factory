@@ -4,9 +4,11 @@ import asyncio
 import contextlib
 import contextvars
 import json
+import logging
 import os
 import random
 import re
+import sys
 import time
 from collections.abc import Awaitable, Callable, Iterator
 from datetime import datetime, timezone
@@ -304,60 +306,87 @@ async def run_adk_agent(
             return False
         return (run_dir / "factory-state.json").is_file()
 
+    adk_workflow_logger = logging.getLogger("google_adk.google.adk.workflow")
+    prev_adk_log_level = adk_workflow_logger.level
+    adk_workflow_logger.setLevel(logging.CRITICAL)
+
     retries_done = 0
     last_exc: Exception | None = None
-    for attempt in range(max_attempts):
-        await _pace_before_request(min_interval)
-        try:
-            result = await _run_adk_agent_once(agent, prompt, initial_state)
-            if retries_done > 0 and _has_state_file():
-                record_runtime_event(
-                    effective_change_id,
-                    event_type="RATE_LIMIT_RETRY_RECOVERED",
-                    stage=effective_stage,
-                    actor="orchestrator",
-                    note=f"Recovered after {retries_done} Gemini 429 retry(ies).",
-                    rate_limit_retries_delta=retries_done,
-                    runs_dir=effective_runs_dir,
-                )
-            return result
-        except Exception as exc:
-            if not _is_rate_limit_error(exc):
-                raise
-            last_exc = exc
-            if attempt + 1 >= max_attempts:
-                checkpoint = {
-                    "stage": effective_stage,
-                    "reason": "RATE_LIMIT_429",
-                    "resume_command": effective_resume_cmd,
-                    "attempts": max_attempts,
-                    "recorded_at": datetime.now(timezone.utc).isoformat(),
-                }
-                if _has_state_file():
-                    record_runtime_event(
-                        effective_change_id,
-                        event_type="RATE_LIMIT_429",
-                        stage=effective_stage,
-                        actor="orchestrator",
-                        note=(
-                            f"Gemini API 429 exhausted after {max_attempts} attempt(s). "
-                            f"Resume with: {effective_resume_cmd}"
-                        ),
-                        rate_limit_retries_delta=retries_done,
-                        checkpoint=checkpoint,
-                        runs_dir=effective_runs_dir,
+    try:
+        for attempt in range(max_attempts):
+            await _pace_before_request(min_interval)
+            try:
+                result = await _run_adk_agent_once(agent, prompt, initial_state)
+                if retries_done > 0:
+                    print(
+                        f"[RECOVERED] {effective_stage} succeeded after "
+                        f"{retries_done} backoff retry(ies).",
+                        file=sys.stderr,
+                        flush=True,
                     )
-                raise RateLimitExhaustedError(
-                    f"Gemini API rate limit / temporary unavailability (429/503) exhausted during "
-                    f"{effective_stage} after {max_attempts} attempt(s). State preserved safely; "
-                    f"resume with: {effective_resume_cmd}"
-                ) from exc
-            retries_done += 1
-            delay = _extract_retry_delay(exc, base_delay * (2**attempt))
-            await asyncio.sleep(delay)
+                    if _has_state_file():
+                        record_runtime_event(
+                            effective_change_id,
+                            event_type="RATE_LIMIT_RETRY_RECOVERED",
+                            stage=effective_stage,
+                            actor="orchestrator",
+                            note=f"Recovered after {retries_done} Gemini 429 retry(ies).",
+                            rate_limit_retries_delta=retries_done,
+                            runs_dir=effective_runs_dir,
+                        )
+                return result
+            except Exception as exc:
+                if not _is_rate_limit_error(exc):
+                    raise
+                last_exc = exc
+                if attempt + 1 >= max_attempts:
+                    checkpoint = {
+                        "stage": effective_stage,
+                        "reason": "RATE_LIMIT_429",
+                        "resume_command": effective_resume_cmd,
+                        "attempts": max_attempts,
+                        "recorded_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    if _has_state_file():
+                        record_runtime_event(
+                            effective_change_id,
+                            event_type="RATE_LIMIT_429",
+                            stage=effective_stage,
+                            actor="orchestrator",
+                            note=(
+                                f"Gemini API 429 exhausted after {max_attempts} attempt(s). "
+                                f"Resume with: {effective_resume_cmd}"
+                            ),
+                            rate_limit_retries_delta=retries_done,
+                            checkpoint=checkpoint,
+                            runs_dir=effective_runs_dir,
+                        )
+                    state_line = (
+                        f"State preserved safely in runs/{effective_change_id}/factory-state.json."
+                        if effective_change_id
+                        else "State preserved safely."
+                    )
+                    raise RateLimitExhaustedError(
+                        f"[CHECKPOINT SAVED] Gemini API 429/503 exhausted during {effective_stage} "
+                        f"after {max_attempts} attempt(s).\n"
+                        f"{state_line}\n"
+                        f"Resume with: {effective_resume_cmd}"
+                    ) from exc
+                retries_done += 1
+                delay = _extract_retry_delay(exc, base_delay * (2**attempt))
+                print(
+                    f"[BACKOFF] Gemini API 429/503 during {effective_stage} "
+                    f"(attempt {attempt + 1}/{max_attempts}). Retrying in {delay:.1f}s...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                await asyncio.sleep(delay)
+    finally:
+        adk_workflow_logger.setLevel(prev_adk_log_level)
 
     raise RateLimitExhaustedError(
-        f"Agent execution failed after retries; resume with: {effective_resume_cmd}"
+        f"[CHECKPOINT SAVED] Agent execution failed after retries.\n"
+        f"Resume with: {effective_resume_cmd}"
     ) from last_exc
 
 
