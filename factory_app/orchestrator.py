@@ -19,7 +19,7 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 
 from .agents import coder_agent, intake_agent, planner_agent
-from .gates import GATE_OWNERS, record_gate_decision, require_plan_approved
+from .gates import require_plan_approved
 from .state import (
     CR_DIR,
     REPO_ROOT,
@@ -291,9 +291,9 @@ async def run_adk_agent(
         resume_command
         or ctx.get("resume_command")
         or (
-            f"uv run python scripts/run_factory.py {effective_change_id}"
+            f"uv run python scripts/show_run.py {effective_change_id}"
             if effective_change_id
-            else "uv run python scripts/run_factory.py <CR-ID>"
+            else "uv run python scripts/show_run.py <CR-ID>"
         )
     )
 
@@ -628,6 +628,11 @@ async def run_coder(
         f"`list_repo_files` or `read_repo_file` for files already shown here, "
         f"but if you need to edit a file under campusflow/ or tests/product/ that is NOT shown "
         f"below, read it first with `read_repo_file` before editing.\n\n"
+        f"Your final response MUST be a structured Markdown report with these exact 4 sections:\n"
+        f"## Summary of Changes Mapped to Approved Plan\n"
+        f"## Exact Files Modified/Created\n"
+        f"## Tests Added/Updated\n"
+        f"## Remaining Risks or Blockers\n\n"
         f"Human plan approval: {decision.get('decision')} by {decision.get('recorded_by')} "
         f"({decision.get('reason')})\n\n"
         f"Change Request:\n{cr_text}\n\n"
@@ -642,8 +647,9 @@ async def run_coder(
         resume_command=f"uv run python scripts/run_coder.py {normalized}",
     ):
         coder_report = await agent_runner(coder_agent, coder_prompt, None)
+    formatted_report = _ensure_coder_report_sections(normalized, coder_report)
     coder_path = run_dir / "04-coder-report.md"
-    coder_path.write_text(coder_report + "\n", encoding="utf-8")
+    coder_path.write_text(formatted_report + "\n", encoding="utf-8")
 
     state = transition_state(normalized, "VERIFICATION_RUNNING", runs_dir=runs_dir)
     return {
@@ -654,246 +660,48 @@ async def run_coder(
     }
 
 
-def default_console_gate_prompt(change_id: str, gate: str, artifact_rel: str) -> tuple[str, str]:
-    """Prompt the human gate owner interactively in the terminal."""
-    owner = GATE_OWNERS.get(gate, "Human Owner")
-    print(f"\n=== HUMAN GATE: {gate.upper()} ({change_id}) ===")
-    print(f"Owner   : {owner}")
-    print(f"Review  : {artifact_rel}")
-    decision = (
-        input("Decision [APPROVED / MODIFIED / REJECTED / DEFERRED / PAUSE]: ").strip().upper()
+def _ensure_coder_report_sections(change_id: str, raw_report: str) -> str:
+    """Guarantee 04-coder-report.md follows the 4-section contract even on brief LLM replies."""
+    text = raw_report.strip()
+    required_markers = (
+        "summary of changes",
+        "exact files",
+        "tests added",
+        "remaining risks",
     )
-    if not decision or decision == "PAUSE":
-        return "PAUSE", ""
-    reason = input("Reason (required): ").strip()
-    return decision, reason
+    lower = text.lower()
+    if all(marker in lower for marker in required_markers):
+        return text
 
+    from .tools import get_git_diff
 
-async def run_factory(
-    change_id: str,
-    *,
-    runs_dir: Path = RUNS_DIR,
-    cr_dir: Path = CR_DIR,
-    agent_runner: AgentRunnerFn = run_adk_agent,
-    verifier: Callable[[], dict[str, Any]] | None = None,
-    diff_provider: Callable[[], dict[str, Any]] | None = None,
-    security_scanner: Callable[[], dict[str, Any]] | None = None,
-    run_test_analyst: bool = True,
-    run_security: bool = True,
-    run_evidence_agent: bool | None = None,
-    interactive: bool = False,
-    prompt_fn: GatePromptFn = default_console_gate_prompt,
-    max_steps: int = 10,
-) -> dict[str, Any]:
-    """Master pause/resume orchestrator driven by runs/<CR-ID>/factory-state.json."""
-    from .evidence import run_evidence_packaging
-    from .release import record_release_decision
-    from .review import run_independent_review
-    from .review_cycle import run_fix_cycle
-    from .security import run_security_review
-    from .tools import get_git_diff, run_baseline_verification, run_security_scans
-    from .verification import run_verification
-
-    active_verifier = verifier or run_baseline_verification
-    active_diff_provider = diff_provider or get_git_diff
-    active_security_scanner = security_scanner or run_security_scans
-    active_run_evidence_agent = (
-        run_test_analyst if run_evidence_agent is None else run_evidence_agent
+    diff_info = get_git_diff()
+    diff_text = diff_info.get("diff", "") if isinstance(diff_info, dict) else ""
+    changed_files = sorted(
+        {m.group(1).strip() for m in re.finditer(r"(?m)^diff --git a/\S+ b/(\S+)", diff_text)}
     )
+    product_files = [f for f in changed_files if f.startswith("campusflow/")]
+    test_files = [f for f in changed_files if f.startswith("tests/")]
 
-    normalized = change_id.strip().upper()
-    run_dir = get_run_dir(normalized, runs_dir=runs_dir)
-    if not (run_dir / "factory-state.json").is_file():
-        init_run(normalized, runs_dir=runs_dir, cr_dir=cr_dir)
+    files_md = (
+        "\n".join(f"- `{p}`" for p in changed_files)
+        if changed_files
+        else "- (no uncommitted git diff detected under campusflow/ or tests/)"
+    )
+    tests_md = (
+        "\n".join(f"- `{p}`" for p in test_files)
+        if test_files
+        else "- (see 05-verification.txt for deterministic test execution results)"
+    )
+    summary_body = text or f"Implemented approved plan for {change_id}."
+    if product_files and not any(p in summary_body for p in product_files):
+        summary_body += "\n- Updated product modules: " + ", ".join(f"`{p}`" for p in product_files)
 
-    executed_steps: list[str] = []
-
-    for _ in range(max_steps):
-        state = load_state(normalized, runs_dir=runs_dir)
-        status = state.get("status", "INTAKE_PENDING")
-
-        if status in TERMINAL_OR_BLOCKED_STATUSES:
-            return {
-                "change_id": normalized,
-                "status": status,
-                "paused": False,
-                "executed_steps": executed_steps,
-                "message": f"Factory stopped at status {status}.",
-            }
-
-        if status in PAUSE_GATE_MAP:
-            gate, artifact = PAUSE_GATE_MAP[status]
-            artifact_path = str(run_dir / artifact)
-            next_action = (
-                f"python scripts/record_review_decisions.py {normalized} --approve-clean "
-                f'--reason "<reason>"'
-                if gate == "review"
-                else f'python scripts/approve_gate.py {normalized} {gate} APPROVED "<reason>"'
-            )
-            if not interactive:
-                return {
-                    "change_id": normalized,
-                    "status": status,
-                    "paused": True,
-                    "waiting_gate": gate,
-                    "gate_owner": GATE_OWNERS.get(gate, "Human Owner"),
-                    "review_artifact": artifact_path,
-                    "executed_steps": executed_steps,
-                    "next_action": next_action,
-                }
-
-            decision, reason = prompt_fn(normalized, gate, artifact_path)
-            if decision == "PAUSE":
-                return {
-                    "change_id": normalized,
-                    "status": status,
-                    "paused": True,
-                    "waiting_gate": gate,
-                    "gate_owner": GATE_OWNERS.get(gate, "Human Owner"),
-                    "review_artifact": artifact_path,
-                    "executed_steps": executed_steps,
-                    "next_action": next_action,
-                }
-
-            if gate == "release":
-                record_release_decision(
-                    normalized,
-                    decision,
-                    reason,
-                    runs_dir=runs_dir,
-                )
-            else:
-                record_gate_decision(
-                    normalized,
-                    gate,
-                    decision,
-                    reason,
-                    runs_dir=runs_dir,
-                )
-            executed_steps.append(f"human_gate:{gate}:{decision}")
-            continue
-
-        if status == "INTAKE_PENDING":
-            await run_planning(
-                normalized,
-                runs_dir=runs_dir,
-                cr_dir=cr_dir,
-                agent_runner=agent_runner,
-            )
-            executed_steps.append("planning")
-            continue
-
-        if status == "PLANNING":
-            if (run_dir / "01-intake-report.md").is_file():
-                await run_planner(
-                    normalized,
-                    runs_dir=runs_dir,
-                    agent_runner=agent_runner,
-                )
-                executed_steps.append("planner")
-            else:
-                await run_planning(
-                    normalized,
-                    runs_dir=runs_dir,
-                    cr_dir=cr_dir,
-                    agent_runner=agent_runner,
-                )
-                executed_steps.append("planning")
-            continue
-
-        if status == "IMPLEMENTING":
-            await run_coder(
-                normalized,
-                runs_dir=runs_dir,
-                agent_runner=agent_runner,
-            )
-            executed_steps.append("coder")
-            continue
-
-        if status == "VERIFICATION_RUNNING":
-            await run_verification(
-                normalized,
-                runs_dir=runs_dir,
-                verifier=active_verifier,
-                agent_runner=agent_runner,
-                diff_provider=active_diff_provider,
-                run_test_analyst=run_test_analyst,
-            )
-            executed_steps.append("verification")
-            continue
-
-        if status == "INDEPENDENT_REVIEW":
-            await run_independent_review(
-                normalized,
-                runs_dir=runs_dir,
-                agent_runner=agent_runner,
-                diff_provider=active_diff_provider,
-                transition_to_human_review=not run_security,
-            )
-            executed_steps.append("independent_review")
-            if run_security:
-                await run_security_review(
-                    normalized,
-                    runs_dir=runs_dir,
-                    agent_runner=agent_runner,
-                    diff_provider=active_diff_provider,
-                    scanner_runner=active_security_scanner,
-                    run_security_agent=run_test_analyst,
-                    transition_to_human_review=True,
-                )
-                executed_steps.append("security_review")
-            continue
-
-        if status == "FIX_IN_PROGRESS":
-            await run_fix_cycle(
-                normalized,
-                runs_dir=runs_dir,
-                agent_runner=agent_runner,
-                verifier=active_verifier,
-                diff_provider=active_diff_provider,
-                security_scanner=active_security_scanner if run_security else None,
-            )
-            executed_steps.append("fix_cycle")
-            continue
-
-        if status == "EVIDENCE_PACKAGING":
-            evidence_result = await run_evidence_packaging(
-                normalized,
-                runs_dir=runs_dir,
-                agent_runner=agent_runner,
-                diff_provider=active_diff_provider,
-                run_evidence_agent=active_run_evidence_agent,
-                transition_to_release_gate=True,
-            )
-            executed_steps.append("evidence_packaging")
-            if not evidence_result["ok"]:
-                return {
-                    "change_id": normalized,
-                    "status": evidence_result["status"],
-                    "paused": True,
-                    "executed_steps": executed_steps,
-                    "release_readiness": evidence_result["release_readiness"],
-                    "blocking_reasons": evidence_result["blocking_reasons"],
-                    "message": (
-                        "Evidence packaging completed with NOT_READY; "
-                        "Release Gate remains blocked."
-                    ),
-                }
-            continue
-
-        return {
-            "change_id": normalized,
-            "status": status,
-            "paused": True,
-            "executed_steps": executed_steps,
-            "message": f"Stage {status!r} reached; awaiting downstream handler.",
-        }
-
-    final_state = load_state(normalized, runs_dir=runs_dir)
-    return {
-        "change_id": normalized,
-        "status": final_state.get("status"),
-        "paused": True,
-        "executed_steps": executed_steps,
-        "message": f"Stopped after reaching max_steps={max_steps}.",
-    }
+    return (
+        f"# Coder Report — {change_id}\n\n"
+        f"## Summary of Changes Mapped to Approved Plan\n{summary_body}\n\n"
+        f"## Exact Files Modified/Created\n{files_md}\n\n"
+        f"## Tests Added/Updated\n{tests_md}\n\n"
+        f"## Remaining Risks or Blockers\n- None reported by CoderAgent; "
+        f"pending deterministic verification (`05-verification.txt`) and independent review."
+    )

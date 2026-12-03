@@ -8,7 +8,6 @@ import pytest
 
 from factory_app import agents, evidence, tools
 from factory_app.gates import record_gate_decision
-from factory_app.orchestrator import run_factory
 from factory_app.review_cycle import record_human_review_decisions
 from factory_app.state import init_run, load_state, save_state, transition_state
 from scripts import run_evidence as run_evidence_cli
@@ -541,38 +540,6 @@ def test_incomplete_or_security_blocked_run_cannot_transition_to_release_gate(tm
     assert result["status"] == "EVIDENCE_PACKAGING"
     assert any("Security gate" in reason for reason in result["blocking_reasons"])
     assert load_state("CR-001", runs_dir=tmp_path)["status"] == "EVIDENCE_PACKAGING"
-
-
-def test_run_factory_integrates_evidence_packaging_and_pauses_before_release_gate(
-    tmp_path: Path,
-):
-    run_dir = _prepare_complete_run(tmp_path, "CR-001")
-    called: list[str] = []
-
-    async def fake_runner(agent, prompt, initial_state):
-        called.append(agent.name)
-        return "Consolidated all artifacts cleanly.\nADVISORY_RECOMMENDATION: READY"
-
-    res = asyncio.run(
-        run_factory(
-            "CR-001",
-            runs_dir=tmp_path,
-            agent_runner=fake_runner,
-            diff_provider=_sample_diff_provider,
-        )
-    )
-
-    assert called == ["EvidenceAgent"]
-    assert "evidence_packaging" in res["executed_steps"]
-    assert res["status"] == "AWAITING_RELEASE_GATE"
-    assert res["paused"] is True
-    assert res["waiting_gate"] == "release"
-    assert res["review_artifact"].endswith("traceability.md")
-    assert "approve_gate.py CR-001 release APPROVED" in res["next_action"]
-    assert (run_dir / "factory-run.json").is_file()
-    assert (run_dir / "traceability.md").is_file()
-    # Must never auto-merge or advance to READY_FOR_HUMAN_MERGE.
-    assert load_state("CR-001", runs_dir=tmp_path)["status"] == "AWAITING_RELEASE_GATE"
 
 
 def test_run_evidence_cli_exit_codes_and_flags(tmp_path: Path, capsys):
