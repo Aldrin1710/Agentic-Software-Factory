@@ -2,6 +2,26 @@
 
 Navigation guide for agents and contributors: entry points, responsibilities, change paths, and protected boundaries.
 
+| Path | Purpose |
+|---|---|
+| `campusflow/domain.py` | Product entities (`Event`, `Registration`) |
+| `campusflow/errors.py` | Domain exceptions |
+| `campusflow/repository.py` | SQLite persistence |
+| `campusflow/service.py` | Business rules |
+| `campusflow/api.py` | FastAPI HTTP adapter |
+| `factory_app/agent.py` | ADK root agent export |
+| `factory_app/agents.py` | Specialized ADK agents |
+| `factory_app/prompts.py` | Agent role contracts & guardrails |
+| `factory_app/tools.py` | Bounded deterministic tools |
+| `factory_app/orchestrator.py` | Shared ADK runtime (pacing, 429/503 backoff, rollback) |
+| `factory_app/intake.py`, `planner.py`, `coder.py` | Stage runners (Intake, Planner, Coder) |
+| `factory_app/verification.py`, `review.py`, `security.py`, `review_cycle.py`, `evidence.py`, `release.py` | Verification, independent review, security, fix cycle, evidence & release gate |
+| `factory_app/state.py`, `gates.py` | Persistent state machine & human gate enforcement |
+| `change_requests/` | Work input (`CR-*.md`) |
+| `scripts/` | Deterministic step-by-step run & gate CLIs |
+| `tests/` | Product, factory guardrail, and eval tests |
+| `runs/` | Generated auditable evidence (`runs/<CR-ID>/`) |
+
 ## Entry Points
 
 ### Product (`campusflow/`)

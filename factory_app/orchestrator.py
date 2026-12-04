@@ -378,21 +378,29 @@ async def run_adk_agent(
     ) from last_exc
 
 
-# Re-export extracted stage runners & helpers for backward compatibility.
-from .coder import (  # noqa: E402, F401
-    CODER_CONTEXT_FILES,
-    MAX_VERIFICATION_CHARS_FOR_CODER,
-    _ensure_coder_report_sections,
-    run_coder,
-    select_coder_context_files,
-)
-from .intake import (  # noqa: E402, F401
-    INTAKE_CONTEXT_DOCS,
-    parse_intake_recommendation,
-    run_intake,
-)
-from .planner import (  # noqa: E402, F401
-    PLANNER_CONTEXT_DOCS,
-    run_planner,
-    run_planning,
-)
+# Lazy re-exports of extracted stage runners & helpers (PEP 562) to preserve
+# backward compatibility without circular imports regardless of import order.
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "CODER_CONTEXT_FILES": ("coder", "CODER_CONTEXT_FILES"),
+    "MAX_VERIFICATION_CHARS_FOR_CODER": ("coder", "MAX_VERIFICATION_CHARS_FOR_CODER"),
+    "_ensure_coder_report_sections": ("coder", "_ensure_coder_report_sections"),
+    "run_coder": ("coder", "run_coder"),
+    "select_coder_context_files": ("coder", "select_coder_context_files"),
+    "INTAKE_CONTEXT_DOCS": ("intake", "INTAKE_CONTEXT_DOCS"),
+    "parse_intake_recommendation": ("intake", "parse_intake_recommendation"),
+    "run_intake": ("intake", "run_intake"),
+    "PLANNER_CONTEXT_DOCS": ("planner", "PLANNER_CONTEXT_DOCS"),
+    "run_planner": ("planner", "run_planner"),
+    "run_planning": ("planner", "run_planning"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    target = _LAZY_EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    module = __import__(f"{__package__}.{module_name}", fromlist=[attr_name])
+    value = getattr(module, attr_name)
+    globals()[name] = value
+    return value
