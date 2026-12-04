@@ -18,24 +18,17 @@ from typing import Any
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from .agents import coder_agent, intake_agent, planner_agent
-from .gates import require_plan_approved
 from .state import (
-    CR_DIR,
     REPO_ROOT,
     RUNS_DIR,
     get_run_dir,
-    init_run,
-    load_state,
     record_runtime_event,
-    transition_state,
 )
 
 AgentRunnerFn = Callable[[Any, str, dict[str, Any] | None], Awaitable[str]]
 GatePromptFn = Callable[[str, str, str], tuple[str, str]]
 
 RATE_LIMIT_STATE_PATH = REPO_ROOT / "factory_app" / ".adk" / "rate_limit_state.json"
-MAX_VERIFICATION_CHARS_FOR_CODER = 8_000
 
 _ACTIVE_RUN_CONTEXT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
     "active_run_context", default=None
@@ -67,6 +60,7 @@ def _run_context(
     finally:
         _ACTIVE_RUN_CONTEXT.reset(token)
 
+
 PAUSE_GATE_MAP: dict[str, tuple[str, str]] = {
     "CLARIFICATION_REQUIRED": ("requirements", "01-intake-report.md"),
     "AWAITING_PLAN_APPROVAL": ("plan", "02-plan.md"),
@@ -81,42 +75,6 @@ TERMINAL_OR_BLOCKED_STATUSES = {
     "READY_FOR_HUMAN_MERGE",
 }
 
-INTAKE_CONTEXT_DOCS = ("docs/REQUIREMENTS.md", "docs/SPEC.md", "docs/REPO_MAP.md")
-PLANNER_CONTEXT_DOCS = (
-    "docs/REQUIREMENTS.md",
-    "docs/SPEC.md",
-    "docs/ARCHITECTURE.md",
-    "docs/REPO_MAP.md",
-)
-CODER_CONTEXT_FILES = (
-    "campusflow/domain.py",
-    "campusflow/errors.py",
-    "campusflow/repository.py",
-    "campusflow/service.py",
-    "campusflow/api.py",
-    "tests/product/test_service.py",
-)
-
-
-def select_coder_context_files(
-    plan_text: str, *, repo_root: Path = REPO_ROOT
-) -> tuple[str, ...]:
-    """Extract referenced campusflow/*.py and tests/product/*.py paths from 02-plan.md."""
-    normalized_text = plan_text.replace("\\", "/")
-    pattern = re.compile(r"\b((?:campusflow|tests/product)/[A-Za-z0-9_./-]+\.py)\b")
-    selected: list[str] = []
-    seen: set[str] = set()
-    for rel in pattern.findall(normalized_text):
-        normalized_rel = rel.replace("\\", "/")
-        if normalized_rel in seen:
-            continue
-        if (repo_root / normalized_rel).is_file():
-            seen.add(normalized_rel)
-            selected.append(normalized_rel)
-    if selected:
-        return tuple(selected)
-    return CODER_CONTEXT_FILES
-
 
 def _load_repo_context(relative_paths: tuple[str, ...]) -> str:
     """Pre-load small reference docs to minimize redundant tool-call round trips."""
@@ -129,20 +87,43 @@ def _load_repo_context(relative_paths: tuple[str, ...]) -> str:
     return "\n\n".join(sections)
 
 
-def parse_intake_recommendation(report: str) -> str:
-    """Deterministically extract PROCEED vs HUMAN_CLARIFICATION_REQUIRED from intake report."""
-    upper = report.upper()
-    explicit = re.findall(
-        r"RECOMMENDATION\s*:\s*(HUMAN_CLARIFICATION_REQUIRED|PROCEED)",
-        upper,
-    )
-    if explicit:
-        return explicit[-1]
-    if "HUMAN_CLARIFICATION_REQUIRED" in upper:
-        return "HUMAN_CLARIFICATION_REQUIRED"
-    if "PROCEED" in upper:
-        return "PROCEED"
-    return "HUMAN_CLARIFICATION_REQUIRED"
+def _snapshot_product_trees(repo_root: Path | None = None) -> dict[Path, bytes]:
+    """Capture an in-memory snapshot of campusflow/ and tests/product/ files."""
+    root = repo_root or REPO_ROOT
+    snapshot: dict[Path, bytes] = {}
+    for rel_dir in ("campusflow", "tests/product"):
+        base = root / rel_dir
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*"):
+            if not path.is_file():
+                continue
+            if "__pycache__" in path.parts or path.suffix == ".pyc":
+                continue
+            snapshot[path] = path.read_bytes()
+    return snapshot
+
+
+def _restore_product_trees(
+    snapshot: dict[Path, bytes], *, repo_root: Path | None = None
+) -> None:
+    """Restore campusflow/ and tests/product/ to a prior snapshot, removing new files."""
+    root = repo_root or REPO_ROOT
+    for rel_dir in ("campusflow", "tests/product"):
+        base = root / rel_dir
+        if not base.is_dir():
+            continue
+        for path in list(base.rglob("*")):
+            if not path.is_file():
+                continue
+            if "__pycache__" in path.parts or path.suffix == ".pyc":
+                continue
+            if path not in snapshot:
+                path.unlink(missing_ok=True)
+    for path, content in snapshot.items():
+        if not path.exists() or path.read_bytes() != content:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
 
 
 def _is_rate_limit_error(exc: BaseException) -> bool:
@@ -310,11 +291,16 @@ async def run_adk_agent(
     prev_adk_log_level = adk_workflow_logger.level
     adk_workflow_logger.setLevel(logging.CRITICAL)
 
+    should_snapshot = (
+        getattr(agent, "name", "") == "CoderAgent" or effective_stage in {"coder", "fix"}
+    )
+
     retries_done = 0
     last_exc: Exception | None = None
     try:
         for attempt in range(max_attempts):
             await _pace_before_request(min_interval)
+            snapshot = _snapshot_product_trees() if should_snapshot else None
             try:
                 result = await _run_adk_agent_once(agent, prompt, initial_state)
                 if retries_done > 0:
@@ -338,6 +324,8 @@ async def run_adk_agent(
             except Exception as exc:
                 if not _is_rate_limit_error(exc):
                     raise
+                if snapshot is not None:
+                    _restore_product_trees(snapshot)
                 last_exc = exc
                 if attempt + 1 >= max_attempts:
                     checkpoint = {
@@ -390,318 +378,29 @@ async def run_adk_agent(
     ) from last_exc
 
 
-async def run_intake(
-    change_id: str,
-    *,
-    runs_dir: Path = RUNS_DIR,
-    cr_dir: Path = CR_DIR,
-    agent_runner: AgentRunnerFn = run_adk_agent,
-) -> dict[str, Any]:
-    """Run IntakeAgent alone and persist 01-intake-report.md."""
-    normalized = change_id.strip().upper()
-    run_dir = init_run(normalized, runs_dir=runs_dir, cr_dir=cr_dir)
-    cr_text = (run_dir / "00-change-request.md").read_text(encoding="utf-8")
-
-    intake_context = _load_repo_context(INTAKE_CONTEXT_DOCS)
-    intake_prompt = (
-        f"Analyze Change Request {normalized} and produce the intake report. "
-        f"Do not design the implementation and do not modify files. "
-        f"The core repository docs are already included below; only use read tools if you "
-        f"genuinely need another file.\n\n"
-        f"Change Request ({normalized}):\n{cr_text}\n\n"
-        f"Repository Context:\n{intake_context}"
-    )
-    with _run_context(
-        change_id=normalized,
-        runs_dir=runs_dir,
-        stage="intake",
-        resume_command=f"uv run python scripts/run_intake.py {normalized}",
-    ):
-        intake_report = await agent_runner(intake_agent, intake_prompt, None)
-    intake_path = run_dir / "01-intake-report.md"
-    intake_path.write_text(intake_report + "\n", encoding="utf-8")
-
-    recommendation = parse_intake_recommendation(intake_report)
-    if recommendation != "PROCEED":
-        state = transition_state(
-            normalized,
-            "CLARIFICATION_REQUIRED",
-            gate_updates={"requirements": "CLARIFICATION_REQUIRED"},
-            runs_dir=runs_dir,
-        )
-        return {
-            "change_id": normalized,
-            "status": state["status"],
-            "recommendation": recommendation,
-            "intake_report": str(intake_path),
-            "plan_report": None,
-        }
-
-    state = transition_state(
-        normalized,
-        "PLANNING",
-        gate_updates={"requirements": "APPROVED"},
-        runs_dir=runs_dir,
-    )
-    return {
-        "change_id": normalized,
-        "status": state["status"],
-        "recommendation": recommendation,
-        "intake_report": str(intake_path),
-        "plan_report": None,
-    }
+# Lazy re-exports of extracted stage runners & helpers (PEP 562) to preserve
+# backward compatibility without circular imports regardless of import order.
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "CODER_CONTEXT_FILES": ("coder", "CODER_CONTEXT_FILES"),
+    "MAX_VERIFICATION_CHARS_FOR_CODER": ("coder", "MAX_VERIFICATION_CHARS_FOR_CODER"),
+    "_ensure_coder_report_sections": ("coder", "_ensure_coder_report_sections"),
+    "run_coder": ("coder", "run_coder"),
+    "select_coder_context_files": ("coder", "select_coder_context_files"),
+    "INTAKE_CONTEXT_DOCS": ("intake", "INTAKE_CONTEXT_DOCS"),
+    "parse_intake_recommendation": ("intake", "parse_intake_recommendation"),
+    "run_intake": ("intake", "run_intake"),
+    "PLANNER_CONTEXT_DOCS": ("planner", "PLANNER_CONTEXT_DOCS"),
+    "run_planner": ("planner", "run_planner"),
+    "run_planning": ("planner", "run_planning"),
+}
 
 
-async def run_planner(
-    change_id: str,
-    *,
-    runs_dir: Path = RUNS_DIR,
-    agent_runner: AgentRunnerFn = run_adk_agent,
-) -> dict[str, Any]:
-    """Run PlannerAgent alone using an existing 01-intake-report.md."""
-    normalized = change_id.strip().upper()
-    run_dir = get_run_dir(normalized, runs_dir=runs_dir)
-    state = load_state(normalized, runs_dir=runs_dir)
-    if state.get("status") == "CLARIFICATION_REQUIRED":
-        raise RuntimeError(
-            f"Cannot run PlannerAgent for {normalized}: requirements clarification is required."
-        )
-
-    intake_path = run_dir / "01-intake-report.md"
-    if not intake_path.is_file():
-        raise FileNotFoundError(f"Intake report not found: {intake_path}")
-
-    cr_text = (run_dir / "00-change-request.md").read_text(encoding="utf-8")
-    intake_report = intake_path.read_text(encoding="utf-8")
-
-    req_decision_section = ""
-    req_decision_path = run_dir / "human-requirements-decision.json"
-    if req_decision_path.is_file():
-        req_payload = json.loads(req_decision_path.read_text(encoding="utf-8"))
-        req_decision_section = (
-            f"\n\nProduct Owner Requirements Clarification ({req_decision_path.name}):\n"
-            f"- Decision: {req_payload.get('decision', 'UNKNOWN')}\n"
-            f"- Recorded By: {req_payload.get('recorded_by', 'Product Owner')}\n"
-            f"- Clarified Policy / Reason: {req_payload.get('reason', '')}\n"
-            f"You MUST follow this Product Owner clarification as authoritative policy "
-            f"and produce the scoped implementation plan without requesting clarification again."
-        )
-
-    planner_context = _load_repo_context(PLANNER_CONTEXT_DOCS)
-    planner_prompt = (
-        f"Create a scoped implementation plan for Change Request {normalized} using the "
-        f"intake report and repository docs below. Do not write code. "
-        f"Only call read_repo_file if you need to inspect a specific Python file in "
-        f"campusflow/ or tests/. "
-        f"Output ONLY the final structured Markdown plan with no scratchpad narration or "
-        f"meta-commentary.\n\n"
-        f"Change Request ({normalized}):\n{cr_text}"
-        f"{req_decision_section}\n\n"
-        f"Repository Context:\n{planner_context}"
-    )
-    with _run_context(
-        change_id=normalized,
-        runs_dir=runs_dir,
-        stage="planner",
-        resume_command=f"uv run python scripts/run_planner.py {normalized}",
-    ):
-        plan_report = await agent_runner(
-            planner_agent,
-            planner_prompt,
-            {"intake_report": intake_report},
-        )
-    plan_path = run_dir / "02-plan.md"
-    plan_path.write_text(plan_report + "\n", encoding="utf-8")
-
-    if "STOP: HUMAN_CLARIFICATION_REQUIRED" in plan_report.upper():
-        updated = transition_state(
-            normalized,
-            "CLARIFICATION_REQUIRED",
-            gate_updates={"requirements": "CLARIFICATION_REQUIRED"},
-            runs_dir=runs_dir,
-        )
-        return {
-            "change_id": normalized,
-            "status": updated["status"],
-            "recommendation": "HUMAN_CLARIFICATION_REQUIRED",
-            "intake_report": str(intake_path),
-            "plan_report": str(plan_path),
-        }
-
-    updated = transition_state(
-        normalized,
-        "AWAITING_PLAN_APPROVAL",
-        runs_dir=runs_dir,
-    )
-    return {
-        "change_id": normalized,
-        "status": updated["status"],
-        "recommendation": "PROCEED",
-        "intake_report": str(intake_path),
-        "plan_report": str(plan_path),
-    }
-
-
-async def run_planning(
-    change_id: str,
-    *,
-    runs_dir: Path = RUNS_DIR,
-    cr_dir: Path = CR_DIR,
-    agent_runner: AgentRunnerFn = run_adk_agent,
-) -> dict[str, Any]:
-    """Run Change Request -> Intake -> (stop on ambiguity) -> Planner -> Human Plan Gate."""
-    intake_result = await run_intake(
-        change_id,
-        runs_dir=runs_dir,
-        cr_dir=cr_dir,
-        agent_runner=agent_runner,
-    )
-    if intake_result["recommendation"] != "PROCEED":
-        return intake_result
-    return await run_planner(
-        change_id,
-        runs_dir=runs_dir,
-        agent_runner=agent_runner,
-    )
-
-
-async def run_coder(
-    change_id: str,
-    *,
-    runs_dir: Path = RUNS_DIR,
-    agent_runner: AgentRunnerFn = run_adk_agent,
-) -> dict[str, Any]:
-    """Run CoderAgent strictly after verifying Human Plan Gate approval."""
-    normalized = change_id.strip().upper()
-    decision = require_plan_approved(normalized, runs_dir=runs_dir)
-
-    run_dir = runs_dir / normalized
-    plan_path = run_dir / "02-plan.md"
-    cr_path = run_dir / "00-change-request.md"
-    if not plan_path.is_file():
-        raise FileNotFoundError(f"Approved plan not found: {plan_path}")
-
-    cr_text = cr_path.read_text(encoding="utf-8")
-    plan_text = plan_path.read_text(encoding="utf-8")
-
-    current_state = load_state(normalized, runs_dir=runs_dir)
-    verification_path = run_dir / "05-verification.txt"
-    is_verification_recovery = (
-        current_state.get("status") == "VERIFICATION_FAILED" and verification_path.is_file()
-    )
-
-    recovery_section = ""
-    extra_updates: dict[str, Any] | None = None
-    transition_note = "Starting CoderAgent implementation."
-    if is_verification_recovery:
-        next_iteration = int(current_state.get("iterations", 0) or 0) + 1
-        extra_updates = {"iterations": next_iteration}
-        transition_note = (
-            f"Retrying CoderAgent after VERIFICATION_FAILED (iteration {next_iteration})."
-        )
-        verif_text = verification_path.read_text(encoding="utf-8").strip()
-        if len(verif_text) > MAX_VERIFICATION_CHARS_FOR_CODER:
-            verif_text = verif_text[:MAX_VERIFICATION_CHARS_FOR_CODER] + "\n...[TRUNCATED]..."
-        recovery_section = (
-            f"\n\nPrevious Deterministic Verification Failure (05-verification.txt):\n"
-            f"Fix the failing checks below without weakening tests or altering requirements.\n"
-            f"{verif_text}"
-        )
-
-    transition_state(
-        normalized,
-        "IMPLEMENTING",
-        extra_updates=extra_updates,
-        actor="CoderAgent",
-        note=transition_note,
-        runs_dir=runs_dir,
-    )
-
-    selected_context_files = select_coder_context_files(plan_text + "\n" + recovery_section)
-    coder_context = _load_repo_context(selected_context_files)
-    coder_prompt = (
-        f"Implement the human-approved plan for {normalized}. "
-        f"Use bounded tools only under campusflow/ and tests/product/. "
-        f"Never modify docs/REQUIREMENTS.md or docs/SPEC.md and never weaken tests. "
-        f"Never create temporary, placeholder, stub, or notes files outside the approved plan. "
-        f"The selected product and test files are already provided below; do NOT call "
-        f"`list_repo_files` or `read_repo_file` for files already shown here, "
-        f"but if you need to edit a file under campusflow/ or tests/product/ that is NOT shown "
-        f"below, read it first with `read_repo_file` before editing.\n\n"
-        f"Your final response MUST be a structured Markdown report with these exact 4 sections:\n"
-        f"## Summary of Changes Mapped to Approved Plan\n"
-        f"## Exact Files Modified/Created\n"
-        f"## Tests Added/Updated\n"
-        f"## Remaining Risks or Blockers\n\n"
-        f"Human plan approval: {decision.get('decision')} by {decision.get('recorded_by')} "
-        f"({decision.get('reason')})\n\n"
-        f"Change Request:\n{cr_text}\n\n"
-        f"Approved Plan:\n{plan_text}"
-        f"{recovery_section}\n\n"
-        f"Current Product & Test Files:\n{coder_context}"
-    )
-    with _run_context(
-        change_id=normalized,
-        runs_dir=runs_dir,
-        stage="coder",
-        resume_command=f"uv run python scripts/run_coder.py {normalized}",
-    ):
-        coder_report = await agent_runner(coder_agent, coder_prompt, None)
-    formatted_report = _ensure_coder_report_sections(normalized, coder_report)
-    coder_path = run_dir / "04-coder-report.md"
-    coder_path.write_text(formatted_report + "\n", encoding="utf-8")
-
-    state = transition_state(normalized, "VERIFICATION_RUNNING", runs_dir=runs_dir)
-    return {
-        "change_id": normalized,
-        "status": state["status"],
-        "coder_report": str(coder_path),
-        "plan_decision": decision,
-    }
-
-
-def _ensure_coder_report_sections(change_id: str, raw_report: str) -> str:
-    """Guarantee 04-coder-report.md follows the 4-section contract even on brief LLM replies."""
-    text = raw_report.strip()
-    required_markers = (
-        "summary of changes",
-        "exact files",
-        "tests added",
-        "remaining risks",
-    )
-    lower = text.lower()
-    if all(marker in lower for marker in required_markers):
-        return text
-
-    from .tools import get_git_diff
-
-    diff_info = get_git_diff()
-    diff_text = diff_info.get("diff", "") if isinstance(diff_info, dict) else ""
-    changed_files = sorted(
-        {m.group(1).strip() for m in re.finditer(r"(?m)^diff --git a/\S+ b/(\S+)", diff_text)}
-    )
-    product_files = [f for f in changed_files if f.startswith("campusflow/")]
-    test_files = [f for f in changed_files if f.startswith("tests/")]
-
-    files_md = (
-        "\n".join(f"- `{p}`" for p in changed_files)
-        if changed_files
-        else "- (no uncommitted git diff detected under campusflow/ or tests/)"
-    )
-    tests_md = (
-        "\n".join(f"- `{p}`" for p in test_files)
-        if test_files
-        else "- (see 05-verification.txt for deterministic test execution results)"
-    )
-    summary_body = text or f"Implemented approved plan for {change_id}."
-    if product_files and not any(p in summary_body for p in product_files):
-        summary_body += "\n- Updated product modules: " + ", ".join(f"`{p}`" for p in product_files)
-
-    return (
-        f"# Coder Report — {change_id}\n\n"
-        f"## Summary of Changes Mapped to Approved Plan\n{summary_body}\n\n"
-        f"## Exact Files Modified/Created\n{files_md}\n\n"
-        f"## Tests Added/Updated\n{tests_md}\n\n"
-        f"## Remaining Risks or Blockers\n- None reported by CoderAgent; "
-        f"pending deterministic verification (`05-verification.txt`) and independent review."
-    )
+def __getattr__(name: str) -> Any:
+    target = _LAZY_EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    module = __import__(f"{__package__}.{module_name}", fromlist=[attr_name])
+    value = getattr(module, attr_name)
+    globals()[name] = value
+    return value
