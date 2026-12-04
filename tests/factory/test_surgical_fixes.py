@@ -252,10 +252,24 @@ def test_run_coder_recovers_from_verification_failed_and_scopes_context(tmp_path
     assert load_state("CR-001", runs_dir=tmp_path)["iterations"] == 1
     assert len(captured_prompts) == 1
     prompt = captured_prompts[0]
+    assert prompt.startswith("VERIFICATION RECOVERY MODE")
+    assert "edit_product_file" in prompt
     assert "AssertionError: expected waitlist promotion" in prompt
+    assert prompt.index("AssertionError: expected waitlist promotion") < prompt.index(
+        "Reference — Approved Plan:"
+    )
     assert "--- campusflow/service.py ---" in prompt
     assert "--- tests/product/test_service.py ---" in prompt
     assert "--- campusflow/api.py ---" not in prompt
+
+
+def test_extracted_stage_modules_are_reexported_from_orchestrator():
+    from factory_app import coder, intake, planner
+
+    assert intake.run_intake is orchestrator.run_intake
+    assert planner.run_planner is orchestrator.run_planner
+    assert planner.run_planning is orchestrator.run_planning
+    assert coder.run_coder is orchestrator.run_coder
 
 
 # --- Fix 4: history[], metrics, record_runtime_event & evidence timeline ---
