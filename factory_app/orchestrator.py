@@ -87,6 +87,45 @@ def _load_repo_context(relative_paths: tuple[str, ...]) -> str:
     return "\n\n".join(sections)
 
 
+def _snapshot_product_trees(repo_root: Path | None = None) -> dict[Path, bytes]:
+    """Capture an in-memory snapshot of campusflow/ and tests/product/ files."""
+    root = repo_root or REPO_ROOT
+    snapshot: dict[Path, bytes] = {}
+    for rel_dir in ("campusflow", "tests/product"):
+        base = root / rel_dir
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*"):
+            if not path.is_file():
+                continue
+            if "__pycache__" in path.parts or path.suffix == ".pyc":
+                continue
+            snapshot[path] = path.read_bytes()
+    return snapshot
+
+
+def _restore_product_trees(
+    snapshot: dict[Path, bytes], *, repo_root: Path | None = None
+) -> None:
+    """Restore campusflow/ and tests/product/ to a prior snapshot, removing new files."""
+    root = repo_root or REPO_ROOT
+    for rel_dir in ("campusflow", "tests/product"):
+        base = root / rel_dir
+        if not base.is_dir():
+            continue
+        for path in list(base.rglob("*")):
+            if not path.is_file():
+                continue
+            if "__pycache__" in path.parts or path.suffix == ".pyc":
+                continue
+            if path not in snapshot:
+                path.unlink(missing_ok=True)
+    for path, content in snapshot.items():
+        if not path.exists() or path.read_bytes() != content:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+
+
 def _is_rate_limit_error(exc: BaseException) -> bool:
     """Detect Gemini API rate-limit / temporary unavailability errors eligible for backoff retry."""
     message = f"{type(exc).__name__}: {exc}".lower()
@@ -252,11 +291,16 @@ async def run_adk_agent(
     prev_adk_log_level = adk_workflow_logger.level
     adk_workflow_logger.setLevel(logging.CRITICAL)
 
+    should_snapshot = (
+        getattr(agent, "name", "") == "CoderAgent" or effective_stage in {"coder", "fix"}
+    )
+
     retries_done = 0
     last_exc: Exception | None = None
     try:
         for attempt in range(max_attempts):
             await _pace_before_request(min_interval)
+            snapshot = _snapshot_product_trees() if should_snapshot else None
             try:
                 result = await _run_adk_agent_once(agent, prompt, initial_state)
                 if retries_done > 0:
@@ -280,6 +324,8 @@ async def run_adk_agent(
             except Exception as exc:
                 if not _is_rate_limit_error(exc):
                     raise
+                if snapshot is not None:
+                    _restore_product_trees(snapshot)
                 last_exc = exc
                 if attempt + 1 >= max_attempts:
                     checkpoint = {

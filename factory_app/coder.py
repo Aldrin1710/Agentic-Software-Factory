@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,44 @@ CODER_CONTEXT_FILES = (
     "campusflow/api.py",
     "tests/product/test_service.py",
 )
+
+
+def sort_product_imports(*, repo_root: Path | None = None) -> None:
+    """Deterministically sort imports (ruff I001 only) under campusflow/ and tests/product/."""
+    root = repo_root or REPO_ROOT
+    targets = [rel for rel in ("campusflow", "tests/product") if (root / rel).is_dir()]
+    if not targets:
+        return
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "ruff", "check", "--select", "I001", "--fix", *targets],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        pass
+
+
+def _extract_failed_verification_blocks(verif_text: str) -> str:
+    """Extract only failing '--- CHECK N: FAIL ...' blocks from 05-verification.txt."""
+    pattern = re.compile(r"(?m)^--- CHECK \d+: (PASS|FAIL)\b.*$")
+    matches = list(pattern.finditer(verif_text))
+    if not matches:
+        return verif_text.strip()
+
+    failed_blocks: list[str] = []
+    for idx, match in enumerate(matches):
+        if match.group(1) != "FAIL":
+            continue
+        start = match.start()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(verif_text)
+        failed_blocks.append(verif_text[start:end].strip())
+
+    if failed_blocks:
+        return "\n\n".join(failed_blocks)
+    return verif_text.strip()
 
 
 def select_coder_context_files(
@@ -123,7 +163,9 @@ async def run_coder(
         transition_note = (
             f"Retrying CoderAgent after VERIFICATION_FAILED (iteration {next_iteration})."
         )
-        verif_text = verification_path.read_text(encoding="utf-8").strip()
+        verif_text = _extract_failed_verification_blocks(
+            verification_path.read_text(encoding="utf-8")
+        )
         if len(verif_text) > MAX_VERIFICATION_CHARS_FOR_CODER:
             verif_text = verif_text[:MAX_VERIFICATION_CHARS_FOR_CODER] + "\n...[TRUNCATED]..."
         recovery_section = (
@@ -196,6 +238,7 @@ async def run_coder(
         resume_command=f"uv run python scripts/run_coder.py {normalized}",
     ):
         coder_report = await agent_runner(coder_agent, coder_prompt, None)
+    sort_product_imports()
     formatted_report = _ensure_coder_report_sections(normalized, coder_report)
     coder_path = run_dir / "04-coder-report.md"
     coder_path.write_text(formatted_report + "\n", encoding="utf-8")

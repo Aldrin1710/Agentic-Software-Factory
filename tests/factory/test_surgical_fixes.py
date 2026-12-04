@@ -272,6 +272,82 @@ def test_extracted_stage_modules_are_reexported_from_orchestrator():
     assert coder.run_coder is orchestrator.run_coder
 
 
+def test_coder_429_retry_performs_atomic_rollback_of_product_trees(tmp_path: Path, monkeypatch):
+    fake_repo = tmp_path / "repo"
+    (fake_repo / "campusflow").mkdir(parents=True)
+    (fake_repo / "tests" / "product").mkdir(parents=True)
+    service_file = fake_repo / "campusflow" / "service.py"
+    service_file.write_text("ORIGINAL = 1\n", encoding="utf-8")
+    temp_new_file = fake_repo / "tests" / "product" / "test_temp_orphan.py"
+
+    monkeypatch.setattr(orchestrator, "REPO_ROOT", fake_repo)
+    monkeypatch.setattr(orchestrator, "RATE_LIMIT_STATE_PATH", tmp_path / "rl.json")
+    monkeypatch.setenv("GEMINI_MIN_REQUEST_INTERVAL_SEC", "0.0")
+    monkeypatch.setenv("GEMINI_RETRY_ATTEMPTS", "2")
+    monkeypatch.setenv("GEMINI_RETRY_BASE_DELAY", "0.0")
+
+    attempts = 0
+    seen_on_retry: list[tuple[str, bool]] = []
+
+    class _FakeCoder:
+        name = "CoderAgent"
+        output_key = "coder_report"
+
+    async def fake_once(agent, prompt, initial_state):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            service_file.write_text("ORIGINAL = 1\nDIRTY_PARTIAL = 2\n", encoding="utf-8")
+            temp_new_file.write_text("# orphan\n", encoding="utf-8")
+            raise RuntimeError("429 RESOURCE_EXHAUSTED: retry in 1s")
+        seen_on_retry.append((service_file.read_text(encoding="utf-8"), temp_new_file.exists()))
+        service_file.write_text("ORIGINAL = 1\nCLEAN_FINAL = 3\n", encoding="utf-8")
+        return "# Coder Report\nDone."
+
+    monkeypatch.setattr(orchestrator, "_run_adk_agent_once", fake_once)
+
+    res = asyncio.run(run_adk_agent(_FakeCoder(), "implement", None, stage="coder"))
+    assert "Done." in res
+    assert attempts == 2
+    assert seen_on_retry == [("ORIGINAL = 1\n", False)]
+    assert service_file.read_text(encoding="utf-8") == "ORIGINAL = 1\nCLEAN_FINAL = 3\n"
+    assert not temp_new_file.exists()
+
+
+def test_verification_recovery_extracts_only_failed_blocks(tmp_path: Path):
+    run_dir = init_run("CR-001", runs_dir=tmp_path)
+    (run_dir / "02-plan.md").write_text(
+        "# Plan\n1. Update campusflow/service.py\n",
+        encoding="utf-8",
+    )
+    record_gate_decision("CR-001", "plan", "APPROVED", "Approved", runs_dir=tmp_path)
+    (run_dir / "05-verification.txt").write_text(
+        "OVERALL: FAIL\n"
+        "--- CHECK 1: PASS (exit=0) ---\n$ pytest -q\n10 passed\n"
+        "--- CHECK 2: FAIL (exit=1) ---\n$ ruff check\nF811 Redefinition of unused `foo`\n",
+        encoding="utf-8",
+    )
+    transition_state(
+        "CR-001",
+        "VERIFICATION_FAILED",
+        extra_updates={"verification": "FAIL"},
+        runs_dir=tmp_path,
+    )
+
+    captured: list[str] = []
+
+    async def fake_runner(agent, prompt, initial_state):
+        captured.append(prompt)
+        return "# Coder Report\nFixed F811."
+
+    asyncio.run(run_coder("CR-001", runs_dir=tmp_path, agent_runner=fake_runner))
+    assert len(captured) == 1
+    prompt = captured[0]
+    assert prompt.startswith("VERIFICATION RECOVERY MODE")
+    assert "F811 Redefinition of unused `foo`" in prompt
+    assert "--- CHECK 1: PASS" not in prompt
+
+
 # --- Fix 4: history[], metrics, record_runtime_event & evidence timeline ---
 
 
