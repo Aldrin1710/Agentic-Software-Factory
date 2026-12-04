@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agentic Software Factory — Control Panel</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark" aria-hidden="true">ASF</div>
+        <div>
+          <h1 class="brand-title">Agentic Software Factory Control Panel</h1>
+          <p class="brand-subtitle">
+            Operación paso a paso auditable · CampusFlow + Google ADK · Cero auto-merge
+          </p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="git-pill" id="header-git-pill" title="Rama Git actual del repositorio">
+          <span class="git-icon" aria-hidden="true">⎇</span>
+          <span id="header-git-branch">cargando...</span>
+        </div>
+
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-header-diff">
+          Git Diff (--stat)
+        </button>
+
+        <label
+          class="guardrail-toggle"
+          title="Desbloquea botones fuera de turno en la UI para demostrar en vivo cómo el backend rechaza saltos de gate con HTTP 409 (GateBlockedError)."
+        >
+          <input type="checkbox" id="toggle-demo-guardrails" />
+          <span>Probar bloqueos 409</span>
+        </label>
+
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-all">
+          ↻ Actualizar
+        </button>
+      </div>
+    </header>
+
+    <!-- Global Banners (Busy / Errors / Terminal Merge) -->
+    <div id="global-banners" class="banners-area" aria-live="polite">
+      <div id="busy-banner" class="banner banner-busy hidden">
+        <div class="spinner" aria-hidden="true"></div>
+        <div class="banner-body">
+          <strong id="busy-banner-title">Ejecutando etapa...</strong>
+          <span id="busy-banner-detail">Esperando respuesta determinista / agente ADK.</span>
+        </div>
+        <span class="busy-timer" id="busy-banner-timer">0.0s</span>
+      </div>
+
+      <div id="error-banner" class="banner banner-error hidden">
+        <div class="banner-body">
+          <strong id="error-banner-title">Operación bloqueada</strong>
+          <pre id="error-banner-detail" class="banner-pre"></pre>
+        </div>
+        <div class="banner-actions">
+          <button type="button" class="btn btn-sm btn-warning hidden" id="btn-retry-last">
+            Reintentar etapa
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-dismiss-error">
+            Cerrar
+          </button>
+        </div>
+      </div>
+
+      <div id="toast-banner" class="banner banner-success hidden">
+        <div class="banner-body">
+          <strong id="toast-banner-title">Etapa completada</strong>
+          <span id="toast-banner-detail"></span>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-dismiss-toast">✕</button>
+      </div>
+    </div>
+
+    <!-- 3-Zone Main Workspace -->
+    <div class="workspace-grid">
+      <!-- ZONE 1: Left Sidebar (Runs, CRs, Git, Roles) -->
+      <aside class="sidebar-panel" aria-label="Runs y Change Requests">
+        <div class="sidebar-section">
+          <div class="section-header">
+            <h2>Runs en <code>runs/</code></h2>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-open-start-modal">
+              + Iniciar Run
+            </button>
+          </div>
+          <div id="runs-list" class="runs-list">
+            <div class="empty-hint">Cargando runs...</div>
+          </div>
+        </div>
+
+        <div class="sidebar-section sidebar-card">
+          <div class="section-header">
+            <h3>Estado Git Local</h3>
+            <button type="button" class="btn btn-ghost btn-xs" id="btn-sidebar-diff">
+              Ver diff
+            </button>
+          </div>
+          <div class="git-summary-box">
+            <div class="kv-row">
+              <span class="kv-label">Rama actual:</span>
+              <code id="sidebar-git-branch">—</code>
+            </div>
+            <div class="kv-row">
+              <span class="kv-label">Working tree:</span>
+              <span id="sidebar-git-clean" class="badge badge-neutral">—</span>
+            </div>
+            <pre id="sidebar-git-stat" class="mini-pre hidden"></pre>
+          </div>
+        </div>
+
+        <div class="sidebar-section sidebar-card">
+          <h3>Roles Humanos (Gates)</h3>
+          <ul class="roles-list" id="sidebar-roles-list">
+            <li>
+              <strong>Product Owner</strong> · Gate <code>requirements</code>
+              <span>Giuseph Alexis Chan Torres</span>
+            </li>
+            <li>
+              <strong>Tech Lead</strong> · Gate <code>plan</code>
+              <span>Aldrin Enrique Novelo Góngora</span>
+            </li>
+            <li>
+              <strong>Human Reviewer</strong> · Gate <code>review</code>
+              <span>Erick Ricardo Vega Nolasco</span>
+            </li>
+            <li>
+              <strong>Release Manager</strong> · Gate <code>release</code>
+              <span>Aldrin Enrique Novelo Góngora (rotativo)</span>
+            </li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- ZONE 2: Center Panel (Step-by-step State Machine Pipeline) -->
+      <main class="pipeline-panel" aria-label="Pipeline de la Factory">
+        <div id="no-run-selected" class="empty-stage-card">
+          <h2>Selecciona o inicia un Change Request Run</h2>
+          <p>
+            Elige un run existente en la barra lateral izquierda o haz clic en
+            <strong>+ Iniciar Run</strong> para congelar <code>00-change-request.md</code> e
+            iniciar el flujo paso a paso.
+          </p>
+        </div>
+
+        <div id="active-run-container" class="hidden">
+          <!-- Run Header Summary -->
+          <section class="run-header-card">
+            <div class="run-header-top">
+              <div>
+                <div class="run-id-row">
+                  <span class="run-id-chip" id="run-header-id">CR-001</span>
+                  <span class="badge" id="run-header-status">INTAKE_PENDING</span>
+                  <span class="badge badge-outline" id="run-header-iter">Iteraciones: 0</span>
+                </div>
+                <h2 class="run-title" id="run-header-title">—</h2>
+              </div>
+              <div class="run-quick-badges" id="run-header-pills"></div>
+            </div>
+
+            <!-- Terminal Human Merge Banner -->
+            <div id="merge-human-banner" class="merge-banner hidden">
+              <div class="merge-banner-icon" aria-hidden="true">🛡</div>
+              <div>
+                <strong>READY_FOR_HUMAN_MERGE — Estado máximo automatizado alcanzado</strong>
+                <p>
+                  Todos los gates humanos, verificación determinista, escáneres de seguridad y
+                  evidencia de trazabilidad están completos. Por contrato de
+                  <code>AGENTS.md</code>, esta interfaz <strong>nunca ejecuta
+                  <code>git merge</code> ni <code>git push</code></strong>: la integración final a
+                  la rama principal es exclusivamente una decisión y acción humana.
+                </p>
+              </div>
+            </div>
+
+            <!-- Resumable 429 Checkpoint Notice -->
+            <div id="checkpoint-banner" class="checkpoint-banner hidden">
+              <div>
+                <strong>Checkpoint 429 detectado en <code>factory-state.json</code></strong>
+                <p id="checkpoint-banner-text"></p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 11-Step Visual Pipeline -->
+          <div id="pipeline-steps" class="pipeline-steps"></div>
+        </div>
+      </main>
+
+      <!-- ZONE 3: Right / Bottom Panel (Evidence, Timeline & Metrics, Git Diff) -->
+      <section class="inspector-panel" aria-label="Evidencia y Observabilidad">
+        <div class="tabs-bar" role="tablist">
+          <button
+            type="button"
+            class="tab-btn active"
+            data-tab="artifacts"
+            role="tab"
+            aria-selected="true"
+          >
+            Artefactos (<span id="tab-count-artifacts">0</span>)
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            data-tab="timeline"
+            role="tab"
+            aria-selected="false"
+          >
+            Timeline &amp; Métricas
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            data-tab="gitdiff"
+            role="tab"
+            aria-selected="false"
+          >
+            Git Diff
+          </button>
+        </div>
+
+        <!-- TAB 1: Artifacts Explorer & Safe Viewer -->
+        <div id="tab-pane-artifacts" class="tab-pane active">
+          <div class="artifacts-layout">
+            <div class="artifact-list" id="artifact-list">
+              <div class="empty-hint">Sin artefactos cargados.</div>
+            </div>
+            <div class="artifact-viewer-wrap">
+              <div class="artifact-viewer-toolbar">
+                <div>
+                  <strong id="viewer-filename">Selecciona un artefacto</strong>
+                  <span class="muted-meta" id="viewer-meta"></span>
+                </div>
+                <div class="viewer-actions">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs hidden"
+                    id="btn-toggle-raw"
+                  >
+                    Ver Raw
+                  </button>
+                </div>
+              </div>
+              <div id="artifact-viewer" class="artifact-viewer">
+                <p class="empty-hint">
+                  Haz clic en cualquier archivo de <code>runs/&lt;CR-ID&gt;/</code> para
+                  inspeccionar su contenido formateado de forma segura.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Timeline & Metrics -->
+        <div id="tab-pane-timeline" class="tab-pane hidden">
+          <div class="timeline-pane-scroll">
+            <h3 class="pane-subtitle">Métricas acumuladas (<code>factory-state.json</code>)</h3>
+            <div id="metrics-grid" class="metrics-grid"></div>
+
+            <h3 class="pane-subtitle">Historial auditable (<code>history[]</code>)</h3>
+            <div id="timeline-list" class="timeline-list">
+              <div class="empty-hint">Sin transiciones registradas aún.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Git Diff -->
+        <div id="tab-pane-gitdiff" class="tab-pane hidden">
+          <div class="gitdiff-pane-scroll">
+            <div class="section-header">
+              <div>
+                <h3 class="pane-subtitle" style="margin: 0">
+                  Auditoría Git Read-Only (<code>campusflow/</code> y <code>tests/</code>)
+                </h3>
+                <span class="muted-meta" id="gitdiff-branch-label"></span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-refresh-diff">
+                ↻ Refrescar Diff
+              </button>
+            </div>
+
+            <div class="diff-block">
+              <h4><code>git diff --stat</code> &amp; <code>git status --short</code></h4>
+              <pre id="gitdiff-stat-output" class="code-viewer">(sin cambios pendientes)</pre>
+            </div>
+
+            <div class="diff-block">
+              <h4>Diff acotado (<code>campusflow/</code>, <code>tests/</code>)</h4>
+              <div id="gitdiff-patch-output" class="code-viewer diff-viewer">
+                (sin diff activo en campusflow/ o tests/)
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal: Start Run / Create Surprise CR -->
+  <div id="start-run-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Iniciar Nuevo Run de Change Request</h2>
+        <button type="button" class="btn btn-ghost btn-xs" id="btn-close-modal">✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button
+          type="button"
+          class="modal-tab-btn active"
+          data-modal-tab="existing"
+        >
+          Seleccionar CR existente
+        </button>
+        <button
+          type="button"
+          class="modal-tab-btn"
+          data-modal-tab="create"
+        >
+          Crear nuevo CR (Defensa / Sorpresa)
+        </button>
+      </div>
+
+      <!-- Modal Pane 1: Existing CR -->
+      <form id="form-start-existing" class="modal-body">
+        <p class="form-help">
+          Congela <code>00-change-request.md</code> desde <code>change_requests/CR-*.md</code> y
+          crea <code>factory-state.json</code> en estado <code>INTAKE_PENDING</code> (sin tocar
+          runs existentes).
+        </p>
+        <label class="field-label" for="select-existing-cr">Change Request disponible</label>
+        <select id="select-existing-cr" class="input-control" required></select>
+        <div id="existing-cr-hint" class="form-help"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="true">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-existing-cr">
+            Inicializar Run
+          </button>
+        </div>
+      </form>
+
+      <!-- Modal Pane 2: Create New CR + Start Run -->
+      <form id="form-create-cr" class="modal-body hidden">
+        <p class="form-help">
+          Crea un nuevo archivo <code>change_requests/CR-XXX-&lt;slug&gt;.md</code> sin modificar
+          ningún CR previo e inicializa su carpeta en <code>runs/&lt;CR-ID&gt;/</code>.
+        </p>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="input-new-cr-id">ID del CR (ej. CR-006)</label>
+            <input
+              type="text"
+              id="input-new-cr-id"
+              class="input-control"
+              placeholder="CR-006"
+              pattern="^CR-[A-Za-z0-9]+$"
+              required
+            />
+          </div>
+          <div>
+            <label class="field-label" for="input-new-cr-slug">Slug del archivo</label>
+            <input
+              type="text"
+              id="input-new-cr-slug"
+              class="input-control"
+              placeholder="event-cancellation-limit"
+              pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              required
+            />
+          </div>
+        </div>
+
+        <label class="field-label" for="input-new-cr-content">
+          Contenido Markdown del Change Request
+        </label>
+        <textarea
+          id="input-new-cr-content"
+          class="input-control textarea-mono"
+          rows="10"
+          required
+        ></textarea>
+
+        <label class="checkbox-inline">
+          <input type="checkbox" id="input-new-cr-start" checked />
+          <span>Inicializar run inmediatamente en <code>runs/&lt;CR-ID&gt;/</code></span>
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="true">Cancelar</button>
+          <button type="submit" class="btn btn-primary">
+            Guardar CR e Iniciar Run
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

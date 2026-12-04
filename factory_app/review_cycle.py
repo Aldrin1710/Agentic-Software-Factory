@@ -19,7 +19,9 @@ from .gates import (
 from .orchestrator import (
     CODER_CONTEXT_FILES,
     AgentRunnerFn,
+    _fix_product_imports,
     _load_repo_context,
+    _run_context,
     run_adk_agent,
     select_coder_context_files,
 )
@@ -541,7 +543,14 @@ async def run_fix_cycle(
         coder_context=coder_context,
         previous_reverification=previous_reverification,
     )
-    fix_report = await agent_runner(coder_agent, fix_prompt, None)
+    with _run_context(
+        change_id=normalized_id,
+        runs_dir=runs_dir,
+        stage="fix",
+        resume_command=f"uv run python scripts/run_fix_cycle.py {normalized_id}",
+    ):
+        fix_report = await agent_runner(coder_agent, fix_prompt, None)
+    _fix_product_imports()
     fix_path = run_dir / "09-fix-report.md"
     fix_path.write_text(
         f"# Fix Report — {normalized_id} (Iteration {next_iteration})\n\n"

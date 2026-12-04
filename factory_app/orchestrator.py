@@ -8,6 +8,7 @@ import logging
 import os
 import random
 import re
+import subprocess
 import sys
 import time
 from collections.abc import Awaitable, Callable, Iterator
@@ -96,6 +97,121 @@ CODER_CONTEXT_FILES = (
     "campusflow/api.py",
     "tests/product/test_service.py",
 )
+CODER_SNAPSHOT_DIRS = ("campusflow", "tests/product")
+
+
+def _is_trackable_product_file(path: Path, base: Path) -> bool:
+    if not path.is_file() or path.is_symlink():
+        return False
+    rel_parts = path.relative_to(base).parts
+    if "__pycache__" in rel_parts or any(part.startswith(".") for part in rel_parts):
+        return False
+    return path.suffix.lower() not in {".pyc", ".pyo", ".db"}
+
+
+def _snapshot_product_tree(repo_root: Path | None = None) -> dict[Path, bytes]:
+    """Capture an in-memory snapshot of files under campusflow/ and tests/product/."""
+    root = repo_root or REPO_ROOT
+    snapshot: dict[Path, bytes] = {}
+    for rel_dir in CODER_SNAPSHOT_DIRS:
+        base = root / rel_dir
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*"):
+            if _is_trackable_product_file(path, base):
+                snapshot[path] = path.read_bytes()
+    return snapshot
+
+
+def _restore_product_tree(
+    snapshot: dict[Path, bytes],
+    repo_root: Path | None = None,
+) -> None:
+    """Revert modified files and remove newly created files under campusflow/ and tests/product/."""
+    root = repo_root or REPO_ROOT
+    for rel_dir in CODER_SNAPSHOT_DIRS:
+        base = root / rel_dir
+        if not base.is_dir():
+            continue
+        for path in list(base.rglob("*")):
+            if _is_trackable_product_file(path, base) and path not in snapshot:
+                path.unlink(missing_ok=True)
+                parent = path.parent
+                while parent != base and base in parent.parents:
+                    try:
+                        parent.rmdir()
+                    except OSError:
+                        break
+                    parent = parent.parent
+
+    for path, content_bytes in snapshot.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.is_file() or path.read_bytes() != content_bytes:
+            path.write_bytes(content_bytes)
+
+
+def _fix_product_imports(
+    *, repo_root: Path | None = None
+) -> subprocess.CompletedProcess[str] | None:
+    """Sort imports deterministically (ruff I001 only) in campusflow/ and tests/product/."""
+    root = repo_root or REPO_ROOT
+    targets = [rel for rel in CODER_SNAPSHOT_DIRS if (root / rel).exists()]
+    if not targets:
+        return None
+    command = [
+        sys.executable,
+        "-m",
+        "ruff",
+        "check",
+        "--select",
+        "I001",
+        "--fix",
+        *targets,
+    ]
+    return subprocess.run(
+        command,
+        cwd=root,
+        text=True,
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+
+
+def _extract_failed_verification_blocks(verif_text: str) -> str:
+    """Extract `--- CHECK ...: FAIL` blocks from 05-verification.txt, falling back to full text."""
+    check_header_re = re.compile(r"^---\s*CHECK\b", re.IGNORECASE)
+    section_banner_re = re.compile(r"^===\s+.+\s+===$")
+
+    blocks: list[tuple[str, list[str]]] = []
+    current_header: str | None = None
+    current_lines: list[str] = []
+
+    for line in verif_text.splitlines():
+        stripped = line.strip()
+        if check_header_re.match(stripped):
+            if current_header is not None:
+                blocks.append((current_header, current_lines))
+            current_header = stripped
+            current_lines = [line]
+        elif section_banner_re.match(stripped) and current_header is not None:
+            blocks.append((current_header, current_lines))
+            current_header = None
+            current_lines = []
+        elif current_header is not None:
+            current_lines.append(line)
+
+    if current_header is not None:
+        blocks.append((current_header, current_lines))
+
+    failed_blocks = [
+        "\n".join(lines).strip()
+        for header, lines in blocks
+        if re.search(r":\s*FAIL\b", header, re.IGNORECASE)
+    ]
+    if failed_blocks:
+        return "\n\n".join(failed_blocks)
+    return verif_text.strip()
 
 
 def select_coder_context_files(
@@ -310,11 +426,17 @@ async def run_adk_agent(
     prev_adk_log_level = adk_workflow_logger.level
     adk_workflow_logger.setLevel(logging.CRITICAL)
 
+    should_snapshot_product = (
+        getattr(agent, "name", None) == "CoderAgent"
+        or str(effective_stage).lower() in {"coder", "fix"}
+    )
+
     retries_done = 0
     last_exc: Exception | None = None
     try:
         for attempt in range(max_attempts):
             await _pace_before_request(min_interval)
+            product_snapshot = _snapshot_product_tree() if should_snapshot_product else None
             try:
                 result = await _run_adk_agent_once(agent, prompt, initial_state)
                 if retries_done > 0:
@@ -338,6 +460,8 @@ async def run_adk_agent(
             except Exception as exc:
                 if not _is_rate_limit_error(exc):
                     raise
+                if product_snapshot is not None:
+                    _restore_product_tree(product_snapshot)
                 last_exc = exc
                 if attempt + 1 >= max_attempts:
                     checkpoint = {
@@ -590,7 +714,8 @@ async def run_coder(
         current_state.get("status") == "VERIFICATION_FAILED" and verification_path.is_file()
     )
 
-    recovery_section = ""
+    recovery_header = ""
+    failed_checks_text = ""
     extra_updates: dict[str, Any] | None = None
     transition_note = "Starting CoderAgent implementation."
     if is_verification_recovery:
@@ -599,13 +724,27 @@ async def run_coder(
         transition_note = (
             f"Retrying CoderAgent after VERIFICATION_FAILED (iteration {next_iteration})."
         )
-        verif_text = verification_path.read_text(encoding="utf-8").strip()
-        if len(verif_text) > MAX_VERIFICATION_CHARS_FOR_CODER:
-            verif_text = verif_text[:MAX_VERIFICATION_CHARS_FOR_CODER] + "\n...[TRUNCATED]..."
-        recovery_section = (
-            f"\n\nPrevious Deterministic Verification Failure (05-verification.txt):\n"
-            f"Fix the failing checks below without weakening tests or altering requirements.\n"
-            f"{verif_text}"
+        raw_verif_text = verification_path.read_text(encoding="utf-8").strip()
+        failed_checks_text = _extract_failed_verification_blocks(raw_verif_text)
+        if len(failed_checks_text) > MAX_VERIFICATION_CHARS_FOR_CODER:
+            failed_checks_text = (
+                failed_checks_text[:MAX_VERIFICATION_CHARS_FOR_CODER] + "\n...[TRUNCATED]..."
+            )
+        recovery_header = (
+            f"=== VERIFICATION RECOVERY MODE ({normalized} — Iteration {next_iteration}) ===\n"
+            f"Previous deterministic verification (`05-verification.txt`) FAILED.\n"
+            f"CRITICAL RECOVERY INSTRUCTIONS:\n"
+            f"1. Fix ONLY the failing check(s) reported below under `campusflow/` and "
+            f"`tests/product/`.\n"
+            f"2. You MUST actually invoke `edit_product_file` or `write_product_file` and verify "
+            f"that the tool response returns `ok: true`. It is strictly FORBIDDEN to claim in "
+            f"your report that you fixed an issue without executing the edit/write tool and "
+            f"verifying `ok: true`.\n"
+            f"3. Do NOT rewrite already-passing logic, do NOT duplicate existing functions or "
+            f"tests, and NEVER weaken or delete tests.\n\n"
+            f"Failing Verification Checks (`05-verification.txt`):\n"
+            f"{failed_checks_text}\n"
+            f"=== END VERIFICATION RECOVERY HEADER ===\n\n"
         )
 
     transition_state(
@@ -617,9 +756,10 @@ async def run_coder(
         runs_dir=runs_dir,
     )
 
-    selected_context_files = select_coder_context_files(plan_text + "\n" + recovery_section)
+    selected_context_files = select_coder_context_files(plan_text + "\n" + failed_checks_text)
     coder_context = _load_repo_context(selected_context_files)
     coder_prompt = (
+        f"{recovery_header}"
         f"Implement the human-approved plan for {normalized}. "
         f"Use bounded tools only under campusflow/ and tests/product/. "
         f"Never modify docs/REQUIREMENTS.md or docs/SPEC.md and never weaken tests. "
@@ -636,8 +776,7 @@ async def run_coder(
         f"Human plan approval: {decision.get('decision')} by {decision.get('recorded_by')} "
         f"({decision.get('reason')})\n\n"
         f"Change Request:\n{cr_text}\n\n"
-        f"Approved Plan:\n{plan_text}"
-        f"{recovery_section}\n\n"
+        f"Approved Plan:\n{plan_text}\n\n"
         f"Current Product & Test Files:\n{coder_context}"
     )
     with _run_context(
@@ -647,6 +786,7 @@ async def run_coder(
         resume_command=f"uv run python scripts/run_coder.py {normalized}",
     ):
         coder_report = await agent_runner(coder_agent, coder_prompt, None)
+    _fix_product_imports()
     formatted_report = _ensure_coder_report_sections(normalized, coder_report)
     coder_path = run_dir / "04-coder-report.md"
     coder_path.write_text(formatted_report + "\n", encoding="utf-8")

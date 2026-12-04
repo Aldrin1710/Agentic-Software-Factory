@@ -15,13 +15,15 @@ Navigation guide for agents and contributors: entry points, responsibilities, ch
 - `factory_app/workflows.py` — ADK workflow pipelines (`PlanningPipeline`, `IndependentReviewPipeline`)
 - `factory_app/agents.py` & `factory_app/prompts.py` — specialized agent definitions and role contracts
 - `factory_app/tools.py` — bounded deterministic tools (read-only repo access, verification, evidence writing)
+- `factory_app/ui_server.py` & `factory_app/ui/` — local FastAPI Control Panel backend and static web UI (`index.html`, `styles.css`, `app.js`)
+- `scripts/run_ui.py` — launches the local Control Panel web UI (`uv run python scripts/run_ui.py [--port 8080]`)
 - `scripts/verify_repo.py` — standard deterministic verification (`pytest` + `ruff`)
 - `scripts/start_run.py` & `scripts/approve_gate.py` — run initialization and auditable human gate decisions
 
 ## Tests
 
 - `tests/product/` — product behavior, negative cases, and regression tests (`test_service.py`, `test_known_gaps.py`)
-- `tests/factory/` — repository contract and factory guardrail tests (`test_contracts.py`)
+- `tests/factory/` — repository contract, UI API, and factory guardrail tests (`test_contracts.py`, `test_ui_server.py`)
 - `tests/eval/` — agent evaluation config (`eval_config.yaml`) and prompt datasets (`datasets/`)
 
 ## Change Guide

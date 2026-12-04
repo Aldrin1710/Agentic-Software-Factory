@@ -74,6 +74,18 @@ Run the starter eval dataset with:
 agents-cli eval run
 ```
 
+## Local Control Panel Web UI
+
+Operate and inspect the step-by-step factory pipeline, human gates, run artifacts (`00`..`12`, `traceability.md`, `factory-run.json`), state timeline/metrics, and read-only Git diffs from a local browser interface:
+
+```bash
+uv run python scripts/run_ui.py
+# Or choose a custom port:
+uv run python scripts/run_ui.py --port 8080
+```
+
+Open `http://127.0.0.1:8080`. Every agent stage and human gate (`Product Owner`, `Tech Lead`, `Human Reviewer`, `Release Manager`) executes strictly one step at a time over the existing `factory_app/` functions; `READY_FOR_HUMAN_MERGE` remains the maximum automated state (merges are never automatic).
+
 ## Step-by-Step Factory Execution Flow
 
 Each stage runs as an isolated command backed by `runs/<CR-ID>/factory-state.json` (which records explicit state, `history[]` timeline, and `metrics`):
